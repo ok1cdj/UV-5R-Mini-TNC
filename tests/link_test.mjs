@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // The connection on a channel where one talks at a time, frames get lost and come twice. Time is made up: hours pass in a moment.
 import assert from 'node:assert/strict';
 import { Link, airtime } from '../docs/link.js';

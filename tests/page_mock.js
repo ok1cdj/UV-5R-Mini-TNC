@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // The page with a made-up radio and a BBS behind it that lose each sixth frame. page_e2e.py puts it in place of ui.js. #shot: stay as it is
 // for a picture.
 const errs = [];

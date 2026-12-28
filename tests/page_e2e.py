@@ -1,3 +1,4 @@
+# SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 """The page in a headless Chrome with a made-up radio (page_mock.js). Needs Chrome or Chromium.
   python3 tests/page_e2e.py [--shots DIR]      --shots: pictures of it, no test"""
 import functools

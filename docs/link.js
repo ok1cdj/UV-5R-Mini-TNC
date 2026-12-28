@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // An AX.25 2.0 connection to one station, modulo 8. No browser, no radio: frames go out through send(), come in through receive(), and the
 // timers are given, so that tests/link_test.mjs can run it on a made-up channel in made-up time.
 import { frame, parseCall } from './packet.js';

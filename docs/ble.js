@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // The KISS service of github.com/hessu/aprs-specs, BLE-KISS-API.md
 import { Kiss, kiss } from './packet.js';
 

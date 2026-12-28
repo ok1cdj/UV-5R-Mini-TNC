@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // SOFT TNC: APRS (Bell 202, 1200 bit/s) decoded in software and handed to a PC as a KISS TNC on the K1 cable (115200 8N1, port 0).
 // The received audio is read on the output of the processor's DAC (0.6, nothing to solder) or through the receive-audio wire
 // (docs/RX-WIRE.md of the firmware).
@@ -56,7 +57,7 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #include "radio/afsk.c"
 #undef AX25_RxBit
 
-#define APP_VERSION "0.9"
+#define APP_VERSION "0.91"
 #define APP_NEEDS "BT_Raw"           // the rest of what the site shows is in manifest.json
 
 #define APRS_FREQ 14480000u           // 10 Hz units
@@ -90,6 +91,7 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #define FIX_WAIT   20u               // ms: another receiver may still end the same packet well
 #define FIX_NEAR   50u               // ms: frames that end this close are the same packet
 #define FIX_AHEAD  16u               // places the search looks ahead, a power of two; a change is over within 9
+#define HOLD_MAX   10000u            // ms a packet waits at most for a free channel on its way to the phone: 1.5 KB come in that time, 4 KB fit
 #define QUEUE      4u                // frames waiting to be transmitted
 #define DCD_HOLD   500u              // ms the channel counts as busy after them, or after the frame they started
 
@@ -212,6 +214,7 @@ static uint8_t  s_qn;                // frames waiting in s_m->q
 static uint32_t s_late;              // the most a bit was keyed late since the last line of diagnostics (0.01 ms)
 static uint16_t s_txdelay, s_slot;   // ms
 static uint8_t  s_persist;
+static uint32_t s_free_ms;           // when the channel was last free
 static uint32_t s_lastin, s_next, s_dcd_ms, s_rnd;   // SYSTEM_Ms of the last cable byte, the next CSMA look, the last DCD
 static uint32_t s_txn, s_den;        // frames sent, frames refused or dropped
 // #: the audio to the cable instead of KISS, no decoding meanwhile. 8 kHz, IMA ADPCM (4 bits a sample), in
@@ -781,6 +784,15 @@ static void heard(const uint8_t *f, unsigned n, bool fixed)
 /* ------------------------------------------------------------------ transmit */
 static bool busy(uint32_t now) { return now - s_dcd_ms < DCD_HOLD; }
 
+// 0.91: while a station is on, its packets wait. Sent at once, they disturbed the next one of the same transmission: of long frames right after
+// another 1 of 6 was heard, of others 12 of 13. The phone could not answer into a busy channel anyway.
+static bool phone_waits(uint32_t now)
+{
+	if (!busy(now))
+		s_free_ms = now;
+	return now - s_free_ms < HOLD_MAX && now != s_free_ms;
+}
+
 static void refuse(const char *why)
 {
 	s_den++;
@@ -1312,7 +1324,8 @@ static void enter(void)
 	s_persist = 63u;
 	s_slot = 100u;
 	s_txn = s_den = 0;
-	s_lastin = s_dcd_ms = SYSTEM_Ms() - DCD_HOLD;
+	s_free_ms = SYSTEM_Ms();
+	s_lastin = s_dcd_ms = s_free_ms - DCD_HOLD;
 	s_rnd = SYSTEM_Raw();
 	s_rec = false;
 	rec_reset();
@@ -1684,7 +1697,7 @@ static AppsResult_t tick_run(bool full)
 		csma();
 	}
 	if (s_bt) {
-		BLE_Tick();
+		BLE_Tick(phone_waits(SYSTEM_Ms()));
 		bt_in();
 	}
 	if (s_dirty)

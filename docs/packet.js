@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // KISS and AX.25 for the page. Nothing here touches the browser: tests/packet_test.mjs runs it in Node.
 const FEND = 0xC0, FESC = 0xDB, TFEND = 0xDC, TFESC = 0xDD;
 export const DATA = 0, HARD = 6;

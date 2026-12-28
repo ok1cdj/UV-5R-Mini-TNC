@@ -1,3 +1,4 @@
+# SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 """The app's files as one text for the App builder ("Open files"): python3 mkapp.py [OUT], else build/softtnc.app.txt"""
 import json
 import os

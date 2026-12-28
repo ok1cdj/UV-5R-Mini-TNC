@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import { DATA, HARD, diag, frame, head, message, parse, parseCall, status, text } from './packet.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';

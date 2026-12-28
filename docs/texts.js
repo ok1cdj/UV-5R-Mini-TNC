@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // What the page says. A text with {0} takes a value.
 export const TEXTS = {
   cs: {

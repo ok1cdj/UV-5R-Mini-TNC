@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 /* PC test of the SOFT TNC app (softtnc/softtnc.c): the app itself, with the system it calls stubbed.
  *
  *   python3 tests/app_host.py [REC.s16]
@@ -205,7 +206,7 @@ static void to_radio(const uint8_t *d, unsigned n)   /* an ATT request, then the
 	memcpy(p + 8, d, n);
 	reply_n = 0;
 	gBtRaw.acl(p, (uint16_t)(n + 8u));
-	BLE_Tick();
+	BLE_Tick(false);
 	con_event(8);
 }
 #define ASK(...) do { const uint8_t d_[] = { __VA_ARGS__ }; to_radio(d_, sizeof d_); } while (0)
@@ -217,7 +218,7 @@ static void phone_in(void)
 	advertising = false;
 	linked = true;
 	event(e, 21);
-	BLE_Tick();
+	BLE_Tick(false);
 }
 static void phone_frame(const uint8_t *f, unsigned n)   /* a data frame in pieces of 20 bytes, written without an answer */
 {
@@ -1157,6 +1158,26 @@ int main(int argc, char **argv)
 		m = kiss_frames(text, text_n - 2u, &matching);
 		printf("Bluetooth: %u frames, %u as sent, %u heard, in %u notifications\n", m, matching, (unsigned)(s_frames - before), notified);
 		CHECK(m == 20 && matching == 20 && s_bkiss == 20 && !BLE_Dropped(), "20 packets to the phone");
+
+		/* 0.91: two frames with one flag between them: the first goes to the phone when the second is over; not for ever on a busy channel */
+		phone_n = 0;
+		play(text, text_n, 30, 0);
+		CHECK(!phone_n, "the first one is just over");
+		play(text, text_n, 1, 0);
+		CHECK(!phone_n, "nothing to the phone during the second: %u bytes", (unsigned)phone_n);
+		play(0, 0, 1, 0);
+		noise_ms(3000);
+		memcpy(cable, phone, phone_n);
+		cable_n = phone_n;
+		CHECK(kiss_frames(text, text_n - 2u, &matching) == 2 && matching == 2, "both after it: %u", matching);
+		phone_n = 0;
+		play(text, text_n, 30, 4);
+		play(0, 0, 1050, 0);                         /* flags for 7 s */
+		CHECK(!phone_n, "still waits");
+		play(0, 0, 750, 0);
+		CHECK(phone_n > text_n, "after 10 s it goes: %u", (unsigned)phone_n);
+		noise_ms(1000);
+		phone_n = 0;
 
 		/* 0.73: 13 samples gone at each connection event, as recorded on a radio: the DAC input fills them in */
 		if (!s_wire) {

@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { Kiss, diag, frame, head, kiss, message, parse, parseCall, status, text } from '../docs/packet.js';

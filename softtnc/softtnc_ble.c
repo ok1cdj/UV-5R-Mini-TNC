@@ -1,3 +1,4 @@
+// SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // See softtnc_ble.h. A GATT server of the app's own through gBtRaw (bt/bt.h), beside the system's serial link: the one of the SSTV app
 // (OK1CDJ, sstv_ble.c) with another service. The way of doing it (packets copied in the controller's call, answered in the tick,
 // a few packets under way) is that of TNC BLE (KD8IAY).
@@ -370,7 +371,7 @@ unsigned BLE_Get(uint8_t *d, unsigned most)
 	return n;
 }
 
-static void pump(Ble_t *b)                   // answers first, then the stream, 20 bytes a packet
+static void pump(Ble_t *b, bool hold)                   // answers first, then the stream, 20 bytes a packet
 {
 	static uint8_t pkt[4 + L2_MAX];
 
@@ -387,7 +388,7 @@ static void pump(Ble_t *b)                   // answers first, then the stream, 
 			b->ans_n--;
 			for (unsigned i = 0; i < b->ans_n; i++)
 				memcpy(b->ans[i], b->ans[i + 1u], L2_MAX);
-		} else if (b->listens && b->out_r != b->out_w) {
+		} else if (!hold && b->listens && b->out_r != b->out_w) {
 			while (n < MTU - 3u && b->out_r != b->out_w)
 				pkt[11u + n++] = b->out[b->out_r++ % OUT];
 			pkt[4] = (uint8_t)(3u + n);
@@ -422,7 +423,7 @@ static void link_up(Ble_t *b)
 	b->broken = true;                    // a new stream: nothing of the last one goes on in it
 }
 
-void BLE_Tick(void)
+void BLE_Tick(bool hold)
 {
 	Ble_t *b = s_b;
 
@@ -473,7 +474,7 @@ void BLE_Tick(void)
 	if (!b->up && !b->seen)                  // to be found (again)
 		b->seen = BT_Raw(true);
 	gBtRaw.links = b->up;
-	pump(b);
+	pump(b, hold);
 }
 
 /* ------------------------------------------------------------------ on and off */

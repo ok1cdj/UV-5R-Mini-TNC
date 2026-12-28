@@ -1,3 +1,4 @@
+# SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 """After a change to the page: puts the hash of its files into docs/sw.js, so that phones take the new copy.
   python3 tests/setversion.py [--check]     --check: changes nothing, fails when the version or the list of files is not right"""
 import hashlib

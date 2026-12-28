@@ -1,3 +1,4 @@
+# SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 """Draws the icon: a TNC's lamps over the two tones of Bell 202. Needs Pillow.   python3 tests/icon.py"""
 import math
 import os

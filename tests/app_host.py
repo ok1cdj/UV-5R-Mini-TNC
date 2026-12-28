@@ -1,3 +1,4 @@
+# SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 """The radio app on the PC (app_host.c), on the DAC's output and on the wire, each also with the sanitizers. Needs gcc.
   python3 tests/app_host.py [REC.s16]      REC.s16: also count the packets of a recording, 16 bit mono at 24 kHz"""
 import json
