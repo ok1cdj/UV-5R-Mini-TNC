@@ -11,6 +11,11 @@ and transmits theirs.
 
 A packet terminal, APRS and a list of the traffic, over Bluetooth. Chrome on a computer or on Android, nothing to install.
 
+## 🔌 Bluetooth or cable
+
+SOFT TNC works both ways, receiving and transmitting. The web app uses Bluetooth. Over the programming cable the radio is a serial KISS TNC for programs on a computer:
+[how to connect it](#over-the-cable).
+
 ## 📻 [Install SOFT TNC on the radio](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/ok1cdj)
@@ -54,8 +59,16 @@ The radio transmits on its VFO frequency as soon as the channel is free.
 call sign. The page does not keep it.
 
 **Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of
-[aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried. Over the cable it is a KISS TNC at
-115200 8N1, port 0.
+[aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried.
+
+### Over the cable
+
+1. Connect the programming cable (K1 plug) and open SOFT TNC. Bluetooth is not needed for it.
+2. In the program pick a serial KISS TNC on the cable's port (`COM5`, `/dev/ttyUSB0`), 115200 Bd, 8N1, KISS port 0.
+3. To transmit, the source has to be VFO. Key 0 is only for Bluetooth.
+
+Close the tab of the App builder and other pages that use the cable first. Receiving and transmitting over the cable were tried with test scripts on Linux, not yet with
+an APRS or packet program.
 
 ## Keys
 

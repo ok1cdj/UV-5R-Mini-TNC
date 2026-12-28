@@ -10,6 +10,11 @@ KISS TNC pro APRS a paket rádio, 1200 Bd (Bell 202, AX.25), pro rádia s firmwa
 
 Paketový terminál, APRS a výpis provozu přes Bluetooth. Stačí Chrome na počítači nebo na Androidu, nic se neinstaluje.
 
+## 🔌 Bluetooth, nebo kabel
+
+SOFT TNC umí přijímat i vysílat oběma způsoby. Webová appka používá Bluetooth. Po programovacím kabelu je rádio sériový KISS TNC pro programy v počítači:
+[jak ho připojit](#po-kabelu).
+
 ## 📻 [Nainstalovat SOFT TNC do rádia](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/ok1cdj)
@@ -53,8 +58,16 @@ kmitočtu svého VFO, jakmile je kanál volný.
 Stránka si ji neukládá.
 
 **Jiné programy.** Packet Commander na iPadu přes appku přijímá. Služba Bluetooth je podle
-[aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), takže další programy, které ji znají, by měly fungovat; vyzkoušené nejsou. Po kabelu je to KISS TNC,
-115200 8N1, port 0.
+[aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), takže další programy, které ji znají, by měly fungovat; vyzkoušené nejsou.
+
+### Po kabelu
+
+1. Připojte programovací kabel (konektor K1) a otevřete SOFT TNC. Bluetooth k tomu potřeba není.
+2. V programu zvolte sériový KISS TNC na portu kabelu (`COM5`, `/dev/ttyUSB0`), 115200 Bd, 8N1, port KISS 0.
+3. Pro vysílání musí být zdroj VFO. Klávesa 0 platí jen pro Bluetooth.
+
+Nejdřív zavřete kartu App builderu a další stránky, které kabel používají. Příjem i vysílání po kabelu jsou vyzkoušené zkušebními skripty na Linuxu, s programem pro APRS
+nebo paket rádio zatím ne.
 
 ## Klávesy
 
