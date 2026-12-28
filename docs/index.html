@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#21383c">
+<title>UV-5R Mini TNC</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="ui.js"></script>
+</head>
+<body>
+<header class="panel">
+  <div class="face">
+    <h1>UV-5R Mini <span>TNC</span></h1>
+    <ul class="lamps">
+      <li id="lamp-bt" class="green"><i></i>BT</li>
+      <li id="lamp-rx" class="green"><i></i>RX</li>
+      <li id="lamp-tx" class="red"><i></i>TX</li>
+      <li id="lamp-con" class="amber"><i></i>CON</li>
+      <li id="lamp-sta" class="amber"><i></i>STA</li>
+    </ul>
+    <button class="language" id="language" type="button"></button>
+    <button class="connect" id="connect" type="button"></button>
+  </div>
+  <figure class="tape">
+    <canvas id="tape" role="img"></canvas>
+    <figcaption><span data-t="tapeOld"></span><span id="heard"></span><span data-t="tapeNow"></span></figcaption>
+  </figure>
+</header>
+<p class="note" id="note" role="status"></p>
+
+<main id="main" data-view="term">
+  <section class="start" id="start">
+    <h2 data-t="startTitle"></h2>
+    <ol><li data-t="start1"></li><li data-t="start2"></li><li data-t="start3"></li></ol>
+    <p><a href="https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps" target="_blank" rel="noreferrer" data-t="getApp"></a></p>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-term" data-view="term" aria-controls="view-term" type="button" data-t="terminal"></button>
+    <button role="tab" id="tab-aprs" data-view="aprs" aria-controls="view-aprs" type="button">APRS</button>
+    <button role="tab" id="tab-mon" data-view="mon" aria-controls="view-mon" type="button" data-t="traffic"></button>
+  </nav>
+
+  <section class="term" id="view-term" role="tabpanel" aria-labelledby="tab-term">
+    <form class="call" id="lform">
+      <label class="up-hide"><span data-t="myCall"></span><input id="lme" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1ABC" size="9" required></label>
+      <label class="up-hide"><span data-t="station"></span><input id="lpeer" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK0NAG-1" size="9" required></label>
+      <label class="up-hide"><span data-t="via"></span><input id="lpath" autocomplete="off" autocapitalize="characters" spellcheck="false" size="9"></label>
+      <p id="lstate"></p>
+      <button class="main-button" id="lgo" disabled></button>
+    </form>
+    <div class="crt">
+      <pre id="screen" tabindex="0" role="log"></pre>
+      <form id="tform"><span aria-hidden="true">&gt;</span><input id="line" autocomplete="off" spellcheck="false" disabled><button id="lsend" disabled data-t="sendLine"></button></form>
+    </div>
+  </section>
+
+  <section class="aprs" id="view-aprs" role="tabpanel" aria-labelledby="tab-aprs">
+    <form id="form">
+      <fieldset class="kinds">
+        <legend data-t="what"></legend>
+        <label><input type="radio" name="kind" value="status" checked><span data-t="status"></span></label>
+        <label><input type="radio" name="kind" value="message"><span data-t="message"></span></label>
+        <label><input type="radio" name="kind" value="raw"><span data-t="raw"></span></label>
+      </fieldset>
+      <label id="msgrow" hidden><span data-t="msgTo"></span><input id="msgto" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1XYZ-9"></label>
+      <label class="wide"><span data-t="text"></span><textarea id="text" rows="3"></textarea></label>
+      <label><span data-t="myCall"></span><input id="from" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1ABC-7" required></label>
+      <label><span data-t="path"></span><input id="path" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="WIDE1-1"></label>
+      <label><span data-t="to"></span><input id="to" autocomplete="off" autocapitalize="characters" spellcheck="false" value="APZUV5" required></label>
+      <p class="buttons"><button class="main-button" id="send" disabled data-t="transmit"></button><button class="plain" id="four" type="button" disabled data-t="four"></button></p>
+    </form>
+  </section>
+
+  <section class="mon" id="view-mon" role="tabpanel" aria-labelledby="tab-mon">
+    <h2><span data-t="traffic"></span><button class="plain" id="clear" type="button" data-t="clear"></button></h2>
+    <p class="empty" id="empty" data-t="empty"></p>
+    <ol id="log"></ol>
+  </section>
+</main>
+
+<details class="help"><summary data-t="help"></summary><div id="help"></div></details>
+<footer>
+  <a class="coffee" href="https://www.buymeacoffee.com/ok1cdj" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> <span data-t="coffee"></span></a>
+  <p><a href="https://github.com/ok1cdj/UV-5R-Mini-TNC" target="_blank" rel="noopener" data-t="source"></a> · <a href="https://apps.ok1cdj.com" target="_blank" rel="noopener" data-t="moreApps"></a></p>
+</footer>
+</body>
+</html>

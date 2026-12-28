@@ -1,0 +1,79 @@
+# SOFT TNC pro Baofeng UV-5R Mini
+
+> [!IMPORTANT]
+> **Není potřeba žádná úprava rádia.** Nic se nepájí a rádio se neotevírá.
+
+KISS TNC pro APRS a paket rádio, 1200 Bd (Bell 202, AX.25), pro rádia s firmwarem [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A), což je verze
+[Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini). Přijaté pakety předává telefonu nebo počítači přes Bluetooth nebo programovací kabel a jejich pakety vysílá.
+
+## 💻 [Otevřít webovou appku](https://ok1cdj.github.io/UV-5R-Mini-TNC/)
+
+Paketový terminál, APRS a výpis provozu přes Bluetooth. Stačí Chrome na počítači nebo na Androidu, nic se neinstaluje.
+
+## 📻 [Nainstalovat SOFT TNC do rádia](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/ok1cdj)
+
+[English](README.md) · [Jak to funguje (anglicky)](INSIDE.md)
+
+![Webová appka](pictures/page.png)
+
+Stránka se simulovaným rádiem a BBS.
+
+## Proč další TNC
+
+Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25 není dělaný. Tahle čte přijatý zvuk a dekóduje ho programem.
+
+| Na stejném rádiu, signál z IC-705 do umělé zátěže | Přijato |
+| --- | --- |
+| SOFT TNC 0.8, připojené Bluetooth | 57 z 64 |
+| TNC BLE 0.6 (modem v čipu) | 0 z 5 |
+| Appka APRS v SQ3A 2.2.9b (modem v čipu) | 0 z 10 |
+
+Těch 64 paketů napodobuje osm druhů stanic: čisté, zašuměné, tiché, dlouhé, s hodinami o 1,5 % vedle a další. Druhé dvě appky dostaly 25. 12. 2026 obyčejné pakety.
+Jiní s nimi mají výsledky lepší: autor TNC BLE uvádí [asi 6 z 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
+
+**Je to beta.** Vyzkoušená je na jednom rádiu NRFB s SQ3A Edition 2.2.9b a se silným signálem z IC-705. Nevyzkoušené je rádio NRF, původní firmware Open UV-5R Mini,
+běžný provoz z antény a terminál na stránce se skutečnou stanicí. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+
+## Použití
+
+1. Otevřete [stránku Apps s předvyplněným repozitářem](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps). V části *Apps from other people* stiskněte Add, připojte
+   rádio a nainstalujte SOFT TNC. Ručně totéž: vložte `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+2. V rádiu otevřete SOFT TNC. Klávesa V/M zapne Bluetooth.
+3. Otevřete [webovou appku](https://ok1cdj.github.io/UV-5R-Mini-TNC/) a připojte se k `UV5R TNC`. Nic se nepáruje. V Chromu na Linuxu nejdřív zapněte
+   `chrome://flags/#enable-experimental-web-platform-features`.
+
+**Vysílání:** zdroj musí být VFO (šipky) a přes Bluetooth je potřeba zmáčknout 0, po každém otevření appky znovu, protože se může připojit kdokoli v dosahu. Rádio vysílá na
+kmitočtu svého VFO, jakmile je kanál volný.
+
+**Jiné programy.** Packet Commander na iPadu přes appku přijímá. Služba Bluetooth je podle
+[aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), takže další programy, které ji znají, by měly fungovat; vyzkoušené nejsou. Po kabelu je to KISS TNC,
+115200 8N1, port 0.
+
+## Klávesy
+
+| Klávesa | Co dělá |
+| --- | --- |
+| nahoru, dolů | poslouchá na kmitočtu APRS (144,800 MHz), VFO, nebo na zadaném |
+| šest číslic | kmitočet v kHz |
+| V/M | zapne a vypne Bluetooth, pamatuje si to |
+| 0 | povolí a zakáže vysílání z telefonu a ze stránky: `BT+` |
+| MENU | filtry příjmu STD nebo FLAT; `+` s opravou jednotlivých bitů |
+| `*` | smaže výpis a počítadla |
+| A/B | zvuk z procesoru, nebo z [připájeného drátu](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md), pokud ho rádio má |
+| `#` | posílá do kabelu přijatý zvuk místo KISS |
+| EXIT | konec, rádio se vrátí ke svému nastavení |
+
+## Poděkování
+
+- [TNC BLE](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps), KD8IAY: jak na tomto rádiu vysílat AFSK a vlastní služba Bluetooth v appce. Z repozitáře
+  [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps).
+- [Bandit](https://github.com/cvhviz/Open-UV5R-Mini), cvhviz: přijatý zvuk čtený uvnitř procesoru.
+- [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini), MegaTheLEGEND a další: firmware, jeho AX.25 a demodulátor.
+
+## Licence
+
+[Licence Open UV-5R Mini](LICENSE.md): MIT s Commons Clause a podmínkou uvést původ. Můžete to používat, měnit a sdílet, ne prodávat.
+
+73, OK1CDJ

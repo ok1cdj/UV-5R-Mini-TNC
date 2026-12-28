@@ -1,0 +1,80 @@
+# SOFT TNC for the Baofeng UV-5R Mini
+
+> [!IMPORTANT]
+> **No hardware modification needed.** Nothing to solder, the radio stays closed.
+
+A KISS TNC for APRS and packet radio, 1200 Bd (Bell 202, AX.25), for radios with the [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A) of the
+[Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) firmware. It hands the packets to a phone or a computer over Bluetooth, or over the programming cable,
+and transmits theirs.
+
+## 💻 [Open the web app](https://ok1cdj.github.io/UV-5R-Mini-TNC/)
+
+A packet terminal, APRS and a list of the traffic, over Bluetooth. Chrome on a computer or on Android, nothing to install.
+
+## 📻 [Install SOFT TNC on the radio](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/ok1cdj)
+
+[Česky](README.cs.md) · [How it works](INSIDE.md)
+
+![The web app](pictures/page-en.png)
+
+The page with a simulated radio and BBS.
+
+## Why another TNC
+
+Other apps receive with the FSK modem inside the radio chip, which was not made for AX.25. This one reads the received sound and decodes it in software.
+
+| On the same radio, signal from an IC-705 into a dummy load | Received |
+| --- | --- |
+| SOFT TNC 0.8, Bluetooth connected | 57 of 64 |
+| TNC BLE 0.6 (the chip's modem) | 0 of 5 |
+| The APRS app of SQ3A 2.2.9b (the chip's modem) | 0 of 10 |
+
+The 64 packets imitate eight kinds of station: clean, noisy, quiet, long, with a clock 1.5 % off and others. The other two apps got plain packets, on
+2026-12-25. Others report better results with them: the author of TNC BLE [about 6 of 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
+
+**This is a beta.** It was tried on one NRFB radio with SQ3A Edition 2.2.9b and a strong signal from an IC-705. Not tried: an NRF radio, the original Open UV-5R Mini
+firmware, everyday traffic from an antenna, and the page's terminal with a real station. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+
+## Use
+
+1. Open the [Apps page with this repository filled in](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps). Under *Apps from other people* press Add, connect the
+   radio and install SOFT TNC. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+2. Open SOFT TNC on the radio. V/M turns Bluetooth on.
+3. Open the [web app](https://ok1cdj.github.io/UV-5R-Mini-TNC/) and connect to `UV5R TNC`. No pairing. On Linux first enable
+   `chrome://flags/#enable-experimental-web-platform-features` in Chrome.
+
+**To transmit** the source has to be VFO (UP or DOWN), and over Bluetooth 0 has to be pressed, anew each time the app is opened: anybody near can connect.
+The radio transmits on its VFO frequency as soon as the channel is free.
+
+**Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of
+[aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried. Over the cable it is a KISS TNC at
+115200 8N1, port 0.
+
+## Keys
+
+| Key | What |
+| --- | --- |
+| UP, DOWN | listens on the APRS frequency (144.800 MHz), the VFO's, or the typed one |
+| six digits | a frequency in kHz |
+| V/M | Bluetooth on or off, kept |
+| 0 | lets the phone or the page transmit, or not any more: `BT+` |
+| MENU | receive filters, STD or FLAT; `+` with the repair of single bits |
+| `*` | empties the list and the counters |
+| A/B | the sound from the processor, or from a [soldered wire](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md) if the radio has one |
+| `#` | sends the received sound to the cable in place of KISS |
+| EXIT | leaves; the radio goes back to its settings |
+
+## Credits
+
+- [TNC BLE](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps) by KD8IAY: how to transmit AFSK on this radio, and an app's own Bluetooth service. From
+  [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps).
+- [Bandit](https://github.com/cvhviz/Open-UV5R-Mini) by cvhviz: the received sound read inside the processor.
+- [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) by MegaTheLEGEND and contributors: the firmware, its AX.25 and its demodulator.
+
+## Licence
+
+The [Open UV-5R Mini licence](LICENSE.md): MIT with the Commons Clause and a credit condition. You may use, change and share this, but not sell it.
+
+73, OK1CDJ

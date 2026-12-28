@@ -1,0 +1,80 @@
+// The page with a made-up radio and a BBS behind it that lose each sixth frame. page_e2e.py puts it in place of ui.js. #shot: stay as it is
+// for a picture.
+const errs = [];
+addEventListener('error', e => errs.push(e.message));
+addEventListener('unhandledrejection', e => errs.push(String(e.reason)));
+addEventListener('securitypolicyviolation', e => errs.push('CSP ' + e.violatedDirective));
+const [P, { Link }] = await Promise.all([import('./packet.js'), import('./link.js')]);
+localStorage.clear();
+localStorage.setItem('packet.lang', location.hash.includes('en') ? 'en' : 'cs');
+const shot = location.hash.includes('shot');
+const $ = i => document.getElementById(i), z = ms => new Promise(r => setTimeout(r, ms)), E = s => new TextEncoder().encode(s);
+const rx = new EventTarget(), dev = new EventTarget(), k = new P.Kiss(), asked = [];
+let on = false, sent = 5, n = 0, allow = false, line = '', longest = 0;
+const lost = () => !shot && ++n % 6 === 0;
+const note = b => { for (let i = 0; i < b.length; i += 20) { rx.value = new DataView(b.slice(i, i + 20).buffer); rx.dispatchEvent(new Event('characteristicvaluechanged')); } };
+const hear = (from, to, path, info) => note(P.kiss(0, P.frame({ from, to, path, info: E(info) })));
+rx.startNotifications = async () => {};
+const HELLO = '[NODE] Ahoj, tady zkušební BBS. Žluťoučký kůň.\r\nB konec  H nápověda  L výpis zpráv\r>';
+const LIST = '  12  OK1XYZ  27-12  Setkání v sobotu\r  11  OK2ABC  26-12  Nový digipeater na 144.800\r  10  OK1DEF  24-12  Veselé Vánoce\r>';
+const bbs = new Link({ me: 'OK0NAG-1', peer: 'OK1CDJ', send: f => setTimeout(() => lost() || note(P.kiss(0, f)), 1500),
+  onstate: s => s === 'up' && bbs.write(E(HELLO)),
+  ondata: b => { line += new TextDecoder().decode(b); if (line.endsWith('\r')) { const t = line.trim(); line = ''; if (t === 'b') bbs.close(); else bbs.write(E(t === 'l' ? LIST : `<i>${t}</i> `.repeat(20) + '\r')); } } });
+const air = f => { sent++; if (lost()) return; const p = P.parse(f); if (p.to !== 'OK0NAG-1') return; if (bbs.state === 'off' && p.type === 'SABM') bbs.state = 'connecting'; bbs.receive(p); };
+const tx = { writeValueWithoutResponse: async b => { longest = Math.max(longest, b.length); for (const f of k.feed(b)) { if (f.cmd === 6) { if (f.data[0] === 73) asked.push(new TextDecoder().decode(f.data)); else on = f.data[0] === 68; } else if (allow) setTimeout(() => air(f.data), 1500); } } };
+setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent].join(' ')))), 2000);
+dev.name = 'UV5R TNC';
+dev.gatt = { connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async u => u.startsWith('00000002') ? tx : rx }) }), disconnect: () => dev.dispatchEvent(new Event('gattserverdisconnected')) };
+Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dev } });
+await import('./ui.js');
+
+const out = [], is = (what, ok, more = '') => out.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ': ' + more}`);
+const screen = () => $('screen').textContent, lit = id => $('lamp-' + id).hasAttribute('data-on'), marks = () => [...document.querySelectorAll('#log .tx em')].map(e => e.textContent);
+if (!location.hash.includes('idle')) {
+  $('connect').click();
+  await z(3000);
+  if (shot) {
+    allow = true;
+    hear('OK1XYZ-9', 'APRS', ['WIDE1-1'], '!5005.12N/01425.33E>Na cestě do Prahy');
+    await z(9000);
+    hear('OK0BAF-2', 'APRS', [], '!4950.10N/01410.20E#Digi Brdy');
+    $('from').value = 'OK1CDJ-7'; $('text').value = 'Zkouška TNC v UV-5R Mini';
+    $('send').click(); await z(9000);
+    $('lme').value = 'OK1CDJ'; $('lpeer').value = 'OK0NAG-1'; $('lgo').click(); await z(20000);
+    $('line').value = 'l'; $('lsend').click(); await z(17000);
+    hear('OK2ABC-7', 'APRS', ['WIDE1-1'], '>QRV 145.500'); await z(400);
+    const v = location.hash.match(/view-(\w+)/); if (v) $('tab-' + v[1]).click();
+  } else {
+    is('the radio connected', lit('bt') && $('start').hidden && !on, `diagnostics on ${on}`);
+    hear('OK1XYZ', 'APRS', ['WIDE1-1'], '<b>x</b>');
+    is('heard, no HTML in it', lit('rx') && $('log').textContent.includes('<b>x</b>') && !$('log').querySelector('p b'));
+    $('from').value = 'not a call'; $('send').click(); await z(50);
+    is('a wrong call sign', $('note').classList.contains('bad'));
+    $('from').value = 'ok1cdj-7'; $('text').value = 'test'; $('send').click(); await z(100);
+    is('TX lamp', lit('tx')); await z(26000);
+    is('key 0 not pressed: not confirmed', marks()[0].startsWith('nepotvrzeno'), marks()[0]);
+    allow = true; $('four').click(); await z(7000);
+    is('four transmitted', marks().slice(0, 4).every(m => m === 'odvysíláno'), marks().join());
+    is('diagnostics off again, lamp too', !on && !lit('tx'));
+    allow = false; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(14000);
+    is('told that the radio does not transmit', screen().includes('neodvysílalo'), screen());
+    allow = true; await z(60000);
+    is('connected to the BBS', lit('con') && screen().includes('Žluťoučký kůň.\nB konec'), screen());
+    $('line').value = '<b>q</b>'; $('lsend').click(); await z(90);
+    is('STA lamp while it waits', lit('sta')); await z(90000);
+    is('the answer whole, no HTML in it', screen().includes('<i><b>q</b></i> '.repeat(20)) && !$('screen').querySelector('b,i') && !lit('sta'), screen());
+    $('language').click();
+    is('English', $('lgo').textContent === 'End the connection' && document.documentElement.lang === 'en'); $('language').click();
+    $('line').value = 'b'; $('lsend').click(); await z(90000);
+    is('the BBS closed it', !lit('con') && screen().trim().endsWith('Stanice spojení ukončila.'), screen());
+    is('fewer events skipped meanwhile', asked.join() === 'I240 3,I240 6', asked.join());
+    $('lgo').click(); await z(30000); $('connect').click(); await z(200);
+    is('the radio gone', !lit('bt') && !lit('con') && screen().trim().endsWith('spojení je pryč.'), screen());
+    is('pieces of 20 bytes', longest === 20, String(longest));
+    is('no errors', !errs.length, errs.join('; '));
+    const pre = document.createElement('pre');
+    pre.id = 'result';
+    pre.textContent = out.join('\n') + '\nEND';
+    document.body.append(pre);
+  }
+}

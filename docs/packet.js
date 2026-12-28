@@ -1,0 +1,113 @@
+// KISS and AX.25 for the page. Nothing here touches the browser: tests/packet_test.mjs runs it in Node.
+const FEND = 0xC0, FESC = 0xDB, TFEND = 0xDC, TFESC = 0xDD;
+export const DATA = 0, HARD = 6;
+
+export function kiss(cmd, data) {
+  const o = [FEND, cmd];
+  for (const b of data) {
+    if (b === FEND) o.push(FESC, TFEND);
+    else if (b === FESC) o.push(FESC, TFESC);
+    else o.push(b);
+  }
+  o.push(FEND);
+  return Uint8Array.from(o);
+}
+
+// feed() takes any piece of the stream and gives the whole frames that ended in it: [{ cmd, data }]
+export class Kiss {
+  constructor() { this.b = null; this.esc = false; }
+  feed(bytes) {
+    const out = [];
+    for (let b of bytes) {
+      if (b === FEND) {
+        if (this.b && this.b.length) out.push({ cmd: this.b[0], data: Uint8Array.from(this.b.slice(1)) });
+        this.b = [];
+        this.esc = false;
+      } else if (this.b) {
+        if (b === FESC) { this.esc = true; continue; }
+        if (this.esc) b = b === TFEND ? FEND : b === TFESC ? FESC : b;
+        this.esc = false;
+        if (this.b.length < 1024) this.b.push(b);
+      }
+    }
+    return out;
+  }
+}
+
+// 'OK1CDJ-7' -> { call, ssid }, or null
+export function parseCall(t) {
+  const m = /^([A-Z0-9]{1,6})(?:-(\d{1,2}))?$/.exec(String(t).trim().toUpperCase());
+  return m && +(m[2] || 0) <= 15 ? { call: m[1], ssid: +(m[2] || 0) } : null;
+}
+
+function address(t, last, c) {
+  const a = parseCall(t);
+  if (!a) throw new Error(`not a call sign: ${t}`);
+  return [...a.call.padEnd(6)].map(x => x.charCodeAt(0) << 1).concat((c ? 0x80 : 0) | 0x60 | a.ssid << 1 | (last ? 1 : 0));
+}
+
+// A frame without the FCS (the radio adds it). ctl: the control byte; info only with a PID. command: the C bits of AX.25 2.0
+export function frame({ to, from, path = [], ctl = 0x03, pid = 0xF0, info = null, command = true }) {
+  if (path.length > 8) throw new Error('more than 8 digipeaters');
+  const calls = [to, from, ...path];
+  const o = calls.flatMap((c, i) => address(c, i === calls.length - 1, i === 0 ? command : i === 1 ? !command : false));
+  o.push(ctl);
+  if (info) o.push(pid, ...info);
+  return Uint8Array.from(o);
+}
+
+const U = { 0x2F: 'SABM', 0x6F: 'SABME', 0x43: 'DISC', 0x0F: 'DM', 0x63: 'UA', 0x87: 'FRMR', 0x03: 'UI' };
+const SUP = { 1: 'RR', 5: 'RNR', 9: 'REJ' };
+
+// -> { to, from, path: ['OK0NAG*'], type, ns, nr, pf, command, pid, info } or null
+export function parse(f) {
+  const calls = [];
+  let n = 0;
+  for (;;) {
+    if (n + 7 > f.length || calls.length === 10) return null;
+    const a = f.subarray(n, n + 7);
+    const ssid = a[6] >> 1 & 15;
+    calls.push({ t: String.fromCharCode(...a.subarray(0, 6).map(c => c >> 1)).trimEnd() + (ssid ? `-${ssid}` : ''), h: a[6] >> 7 });
+    n += 7;
+    if (a[6] & 1) break;
+  }
+  if (calls.length < 2 || n >= f.length) return null;
+  const c = f[n++];
+  const r = { to: calls[0].t, from: calls[1].t, path: calls.slice(2).map(x => x.t + (x.h ? '*' : '')),
+    pf: c >> 4 & 1, command: !!calls[0].h, pid: null, info: null };
+  if (!(c & 1)) Object.assign(r, { type: 'I', ns: c >> 1 & 7, nr: c >> 5 });
+  else if ((c & 3) === 1) Object.assign(r, { type: SUP[c & 15] || 'S?', nr: c >> 5 });
+  else r.type = U[c & 0xEF] || 'U?';
+  if (r.type === 'I' || r.type === 'UI') {
+    if (n >= f.length) return null;
+    r.pid = f[n++];
+  }
+  if (n < f.length) r.info = f.slice(n);
+  return r;
+}
+
+// UTF-8 where it is that, else each byte as a character; what can't be seen as <XX>
+export function text(b) {
+  let t;
+  try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { t = Array.from(b, c => String.fromCharCode(c)).join(''); }
+  return t.replace(/[\x00-\x1F\x7F-\x9F]/g, c => `<${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}>`);
+}
+
+export function head(p) {
+  const s = p.type === 'UI' ? '' : ` ${p.type}${p.ns === undefined ? '' : ` S${p.ns}`}${p.nr === undefined ? '' : ` R${p.nr}`}${p.pf ? (p.command ? ' P' : ' F') : ''}`;
+  return `${p.from}>${[p.to, ...p.path].join(',')}${s}`;
+}
+
+export const status = t => new TextEncoder().encode('>' + t);
+
+export function message(to, t, n) {
+  if (!parseCall(to)) throw new Error(`not a call sign: ${to}`);
+  if (/[|~{]/.test(t) || t.length > 67) throw new Error('an APRS message: up to 67 characters, not | ~ {');
+  return new TextEncoder().encode(`:${to.trim().toUpperCase().padEnd(9)}:${t}{${n}`);
+}
+
+// The app's diagnostics: "D 74087 162 ..." -> the numbers, or null
+export function diag(b) {
+  const t = String.fromCharCode(...b);
+  return /^D( \d+)+$/.test(t.trim()) ? t.trim().split(' ').slice(1).map(Number) : null;
+}

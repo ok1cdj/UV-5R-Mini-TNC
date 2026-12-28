@@ -1,0 +1,55 @@
+"""The page in a headless Chrome with a made-up radio (page_mock.js). Needs Chrome or Chromium.
+  python3 tests/page_e2e.py [--shots DIR]      --shots: pictures of it, no test"""
+import functools
+import html
+import http.server
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHROME = next((c for c in ('google-chrome-stable', 'google-chrome', 'chromium', 'chrome') if shutil.which(c)), None) or sys.exit('no Chrome')
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+with tempfile.TemporaryDirectory() as d:
+    web = os.path.join(d, 'web')
+    shutil.copytree(os.path.join(HERE, '../docs'), web)
+    shutil.copy(os.path.join(HERE, 'page_mock.js'), web)
+    p = os.path.join(web, 'index.html')
+    s = open(p, encoding='utf-8').read()
+    assert s.count('src="ui.js"') == 1
+    open(p, 'w', encoding='utf-8').write(s.replace('src="ui.js"', 'src="page_mock.js"'))
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=web))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    n = 0
+
+    def chrome(*a, tag=''):
+        global n
+        n += 1
+        return subprocess.Popen([CHROME, '--headless=new', '--hide-scrollbars', '--user-data-dir=%s/profile%d' % (d, n), *a, 'http://127.0.0.1:%d/%s' % (srv.server_port, tag)],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+
+    if '--shots' in sys.argv:
+        to = sys.argv[sys.argv.index('--shots') + 1]
+        os.makedirs(to, exist_ok=True)
+        dark = '--blink-settings=preferredColorScheme=0'
+        jobs = [chrome('--virtual-time-budget=62000', '--window-size=' + size, '--screenshot=' + os.path.join(to, name + '.png'), *more, tag='#' + tag)
+                for name, size, tag, more in (('page', '1280,860', 'shot', []), ('page-en', '1280,860', 'shot-en', []), ('dark', '1280,860', 'shot', [dark]), ('start', '1280,860', 'idle', []),
+                                              ('narrow', '500,900', 'shot', []), ('narrow-aprs', '500,900', 'shot-view-aprs', []), ('aprs', '1280,860', 'shot-view-aprs', []))]
+        for j in jobs:
+            j.communicate(timeout=100)
+        sys.exit()
+    out = chrome('--virtual-time-budget=400000', '--dump-dom').communicate(timeout=100)[0]
+m = re.search(r'<pre id="result">(.*?)</pre>', out, re.S)
+r = html.unescape(m[1]) if m else 'the page never got to the end'
+print(r)
+sys.exit(not r.endswith('END') or 'FAIL' in r)
