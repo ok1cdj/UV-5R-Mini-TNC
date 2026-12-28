@@ -8,6 +8,6 @@
   "system": "1.0.22",
   "sources": ["softtnc.c", "softtnc_ble.c", "softtnc_ble.h"],
   "picture": "softtnc.png",
-  "warning": "Beta, tried on one NRFB radio with SQ3A Edition. It transmits on the VFO frequency when the PC, or a phone after key 0, sends a packet.",
+  "warning": "Beta, tried on one NRFB radio. It transmits on the VFO frequency when the PC, or a phone after key 0, sends a packet.",
   "news": "0.92: built with the newest system sources it keeps its settings on older systems too. 0.91: a packet waits for the end of the transmission before it goes to the phone, so that the next one of a BBS is not disturbed."
 }
