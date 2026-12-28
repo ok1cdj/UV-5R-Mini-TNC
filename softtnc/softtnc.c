@@ -57,7 +57,7 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #include "radio/afsk.c"
 #undef AX25_RxBit
 
-#define APP_VERSION "0.91"
+#define APP_VERSION "0.92"
 #define APP_NEEDS "BT_Raw"           // the rest of what the site shows is in manifest.json
 
 #define APRS_FREQ 14480000u           // 10 Hz units
@@ -1309,7 +1309,7 @@ static void enter(void)
 {
 	const IoFeature_t *io = (const IoFeature_t *)SYS_Feature(SYS_FEATURE_IO, IO_FEATURE_REV);
 	const SerialFeature_t *se = (const SerialFeature_t *)SYS_Feature(SYS_FEATURE_SERIAL, SERIAL_FEATURE_REV);
-	const StorageFeature_t *st = (const StorageFeature_t *)SYS_Feature(SYS_FEATURE_STORE, APPDATA_FEATURE_REV);
+	const StorageFeature_t *st = (const StorageFeature_t *)SYS_Feature(SYS_FEATURE_STORE, 1u);   // load and save are all it takes, and systems before 1.0.28 have no more
 	const InputFeature_t *in = (const InputFeature_t *)SYS_Feature(SYS_FEATURE_INPUT, INPUT_FEATURE_REV);
 	const uint16_t io_need = (uint16_t)(offsetof(IoFeature_t, analog_stop) + sizeof(io->analog_stop));
 	const uint16_t se_need = (uint16_t)(offsetof(SerialFeature_t, release) + sizeof(se->release));
@@ -1336,7 +1336,7 @@ static void enter(void)
 	s_entry_n = 0;
 	s_entry[0] = 0;
 	s_dirty = false;
-	s_st = st && st->size >= sizeof(StorageFeature_t) ? st : 0;
+	s_st = st && st->size >= offsetof(StorageFeature_t, save) + sizeof(st->save) ? st : 0;
 	if (!s_st || s_st->load(KEEP_KEY, &s_keep, sizeof s_keep) != sizeof s_keep || s_keep.src >= SRC_N
 	    || (s_keep.typed && !LISTEN_OK(s_keep.typed)) || (s_keep.src == SRC_TYPED && !s_keep.typed))
 		memset(&s_keep, 0, sizeof s_keep);

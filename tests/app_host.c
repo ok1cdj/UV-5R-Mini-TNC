@@ -332,7 +332,8 @@ static uint32_t st_save(uint32_t key, const void *buf, uint32_t len)
 	saves++;
 	return len;
 }
-static const StorageFeature_t st_table = { sizeof(StorageFeature_t), APPDATA_FEATURE_REV, st_load, st_save };
+/* revision 1 whatever the headers say: an app built with those of 1.0.28 (revision 2) has to keep its settings on an older system */
+static const StorageFeature_t st_table = { .size = offsetof(StorageFeature_t, save) + sizeof(void (*)(void)), .rev = 1u, .load = st_load, .save = st_save };
 
 /* the input feature: claims and edges as app/input.c gives them; a test pushes an edge with press() */
 static uint32_t in_claimed;
@@ -361,7 +362,7 @@ const void *SYS_Feature(uint16_t id, uint16_t min_rev)
 {
 	(void)min_rev;
 	return id == SYS_FEATURE_IO ? (const void *)&io_table : id == SYS_FEATURE_SERIAL ? (const void *)&se_table
-	     : id == SYS_FEATURE_STORE ? (const void *)&st_table : id == SYS_FEATURE_INPUT ? (const void *)&in_table : 0;
+	     : id == SYS_FEATURE_STORE ? (min_rev <= st_table.rev ? (const void *)&st_table : 0) : id == SYS_FEATURE_INPUT ? (const void *)&in_table : 0;
 }
 
 static void type_khz(const char *digits)
