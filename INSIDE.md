@@ -47,6 +47,8 @@ system, the latest a bit was keyed (0.01 ms), frames transmitted.
 `docs/packet.js` is KISS and AX.25 frames, `docs/link.js` the connection (AX.25 2.0, modulo 8, two frames of 128 bytes under way, 8 tries), `docs/ble.js` Bluetooth, `docs/ui.js` the
 page, `docs/texts.js` its words. It does not answer stations that call it. A packet counts as transmitted when the radio's own count goes up.
 
+It is served by GitHub Pages from `docs/` at <https://uv5r-tnc.ok1cdj.com/>. Umami counts visits there; call signs and packets do not leave the browser.
+
 To try a change: `python3 -m http.server 8000 -d docs`, then <http://localhost:8000>. After it run `python3 tests/setversion.py`, or browsers keep the old copy.
 
 ## Tests

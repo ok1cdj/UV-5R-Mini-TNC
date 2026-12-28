@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://stats.ok1cdj.com; connect-src 'self' https://stats.ok1cdj.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#21383c">
 <title>UV-5R Mini TNC</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,6 +11,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="ui.js"></script>
+<!-- after ui.js: a slow answer must not hold the page back. Counts visits on the page's own address only -->
+<script defer src="https://stats.ok1cdj.com/analytics-x7f2" data-website-id="d38d06af-7cf2-44cb-88b0-8b89392871f6" data-domains="uv5r-tnc.ok1cdj.com"></script>
 </head>
 <body>
 <header class="panel">

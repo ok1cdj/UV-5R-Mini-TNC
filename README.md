@@ -7,7 +7,7 @@ A KISS TNC for APRS and packet radio, 1200 Bd (Bell 202, AX.25), for radios with
 [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) firmware. It hands the packets to a phone or a computer over Bluetooth, or over the programming cable,
 and transmits theirs.
 
-## 💻 [Open the web app](https://ok1cdj.github.io/UV-5R-Mini-TNC/)
+## 💻 [Open the web app: uv5r-tnc.ok1cdj.com](https://uv5r-tnc.ok1cdj.com/)
 
 A packet terminal, APRS and a list of the traffic, over Bluetooth. Chrome on a computer or on Android, nothing to install.
 
@@ -42,7 +42,7 @@ firmware, everyday traffic from an antenna, and the page's terminal with a real 
 1. Open the [Apps page with this repository filled in](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps). Under *Apps from other people* press Add, connect the
    radio and install SOFT TNC. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
 2. Open SOFT TNC on the radio. V/M turns Bluetooth on.
-3. Open the [web app](https://ok1cdj.github.io/UV-5R-Mini-TNC/) and connect to `UV5R TNC`. No pairing. On Linux first enable
+3. Open the [web app](https://uv5r-tnc.ok1cdj.com/) and connect to `UV5R TNC`. No pairing. On Linux first enable
    `chrome://flags/#enable-experimental-web-platform-features` in Chrome.
 
 **To transmit** the source has to be VFO (UP or DOWN), and over Bluetooth 0 has to be pressed, anew each time the app is opened: anybody near can connect.

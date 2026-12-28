@@ -6,7 +6,7 @@
 KISS TNC pro APRS a paket rádio, 1200 Bd (Bell 202, AX.25), pro rádia s firmwarem [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A), což je verze
 [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini). Přijaté pakety předává telefonu nebo počítači přes Bluetooth nebo programovací kabel a jejich pakety vysílá.
 
-## 💻 [Otevřít webovou appku](https://ok1cdj.github.io/UV-5R-Mini-TNC/)
+## 💻 [Otevřít webovou appku: uv5r-tnc.ok1cdj.com](https://uv5r-tnc.ok1cdj.com/)
 
 Paketový terminál, APRS a výpis provozu přes Bluetooth. Stačí Chrome na počítači nebo na Androidu, nic se neinstaluje.
 
@@ -41,7 +41,7 @@ běžný provoz z antény a terminál na stránce se skutečnou stanicí. [Napi�
 1. Otevřete [stránku Apps s předvyplněným repozitářem](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps). V části *Apps from other people* stiskněte Add, připojte
    rádio a nainstalujte SOFT TNC. Ručně totéž: vložte `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
 2. V rádiu otevřete SOFT TNC. Klávesa V/M zapne Bluetooth.
-3. Otevřete [webovou appku](https://ok1cdj.github.io/UV-5R-Mini-TNC/) a připojte se k `UV5R TNC`. Nic se nepáruje. V Chromu na Linuxu nejdřív zapněte
+3. Otevřete [webovou appku](https://uv5r-tnc.ok1cdj.com/) a připojte se k `UV5R TNC`. Nic se nepáruje. V Chromu na Linuxu nejdřív zapněte
    `chrome://flags/#enable-experimental-web-platform-features`.
 
 **Vysílání:** zdroj musí být VFO (šipky) a přes Bluetooth je potřeba zmáčknout 0, po každém otevření appky znovu, protože se může připojit kdokoli v dosahu. Rádio vysílá na

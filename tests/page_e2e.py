@@ -27,6 +27,8 @@ with tempfile.TemporaryDirectory() as d:
     p = os.path.join(web, 'index.html')
     s = open(p, encoding='utf-8').read()
     assert s.count('src="ui.js"') == 1
+    s = re.sub(r'<script defer src="https:.*?</script>', '', s)      # no visits from a test
+    assert 'data-website-id' not in s
     open(p, 'w', encoding='utf-8').write(s.replace('src="ui.js"', 'src="page_mock.js"'))
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=web))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
