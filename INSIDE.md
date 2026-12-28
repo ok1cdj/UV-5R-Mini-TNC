@@ -26,6 +26,15 @@ Raise `version` in `softtnc/manifest.json` and `APP_VERSION` in `softtnc/softtnc
   | 1005 ms | 0 | 16 | |
 
   What the phone sends may wait up to 1.8 s.
+- **Packets wait for the end of the transmission** (0.91), 10 s at most, before they go to the phone. Long frames of a test BBS received, repeats counted too:
+
+  | Version, events skipped | Alone or first | Right after another |
+  | --- | --- | --- |
+  | 0.9, 3 | 12 of 13 | 1 of 6 |
+  | 0.91, 3 | 14 of 18 | 8 of 12 |
+  | 0.91, 6 | 23 of 29 | 22 of 25 |
+
+  The page used to ask for 3 events during a connection. It does not any more.
 - **Transmitting.** The chip's one-tone generator, keyed bit by bit. Four frames can wait. Before each: no packet heard for 500 ms, then p-persistence.
 - **Frames** of 15 bytes and more without the FCS pass both ways, so connected mode works.
 
@@ -47,7 +56,8 @@ system, the latest a bit was keyed (0.01 ms), frames transmitted.
 `docs/packet.js` is KISS and AX.25 frames, `docs/link.js` the connection (AX.25 2.0, modulo 8, two frames of 128 bytes under way, 8 tries), `docs/ble.js` Bluetooth, `docs/ui.js` the
 page, `docs/texts.js` its words. It does not answer stations that call it. A packet counts as transmitted when the radio's own count goes up.
 
-It is served by GitHub Pages from `docs/` at <https://uv5r-tnc.ok1cdj.com/>. Umami counts visits there; call signs and packets do not leave the browser.
+It is served by GitHub Pages from `docs/` at <https://uv5r-tnc.ok1cdj.com/>. Umami counts visits there; call signs, packets and the position are not sent there. The position comes from the browser, which may ask a service of its
+own for it.
 
 To try a change: `python3 -m http.server 8000 -d docs`, then <http://localhost:8000>. After it run `python3 tests/setversion.py`, or browsers keep the old copy.
 

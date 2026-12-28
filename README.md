@@ -17,9 +17,9 @@ A packet terminal, APRS and a list of the traffic, over Bluetooth. Chrome on a c
 
 [Česky](README.cs.md) · [How it works](INSIDE.md)
 
-![The web app](pictures/page-en.png)
+![The web app connected to a test BBS through the radio](pictures/live-en.png)
 
-The page with a simulated radio and BBS.
+A real connection: SOFT TNC 0.91 in a UV-5R Mini, and a small test BBS on a PC with an IC-705, both on dummy loads.
 
 ## Why another TNC
 
@@ -35,7 +35,9 @@ The 64 packets imitate eight kinds of station: clean, noisy, quiet, long, with a
 2026-12-25. Others report better results with them: the author of TNC BLE [about 6 of 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
 **This is a beta.** It was tried on one NRFB radio with SQ3A Edition 2.2.9b and a strong signal from an IC-705. Not tried: an NRF radio, the original Open UV-5R Mini
-firmware, everyday traffic from an antenna, and the page's terminal with a real station. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+firmware and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+
+With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
 ## Use
 
@@ -47,6 +49,9 @@ firmware, everyday traffic from an antenna, and the page's terminal with a real 
 
 **To transmit** the source has to be VFO (UP or DOWN), and over Bluetooth 0 has to be pressed, anew each time the app is opened: anybody near can connect.
 The radio transmits on its VFO frequency as soon as the channel is free.
+
+**Your position.** On the page's APRS tab pick Position, then *Find my position* or type it in. Nothing is sent before you press Transmit; then it is public with your
+call sign. The page does not keep it.
 
 **Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried. Over the cable it is a KISS TNC at

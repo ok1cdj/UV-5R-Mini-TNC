@@ -166,6 +166,7 @@ export class Link {
       this.vr = this.vr + 1 & 7;
       this.rejected = false;
       if (p.info) this.ondata(p.info);
+      if (this.state !== 'up') return;                         // closed by what it said
       if (p.pf) this.ack(true);
       else this.start('t2', () => this.ack(), ACK_WAIT);
     } else if (!this.rejected && back(p.ns, this.vr) < 4) {   // one before it is missing: say so once

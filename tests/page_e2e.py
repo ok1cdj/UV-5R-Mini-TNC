@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as d:
         dark = '--blink-settings=preferredColorScheme=0'
         jobs = [chrome('--virtual-time-budget=62000', '--window-size=' + size, '--screenshot=' + os.path.join(to, name + '.png'), *more, tag='#' + tag)
                 for name, size, tag, more in (('page', '1280,860', 'shot', []), ('page-en', '1280,860', 'shot-en', []), ('dark', '1280,860', 'shot', [dark]), ('start', '1280,860', 'idle', []),
-                                              ('narrow', '500,900', 'shot', []), ('narrow-aprs', '500,900', 'shot-view-aprs', []), ('aprs', '1280,860', 'shot-view-aprs', []))]
+                                              ('narrow', '500,900', 'shot', []), ('narrow-pos', '500,1000', 'shot-view-aprs-pos', []), ('pos', '1280,860', 'shot-view-aprs-pos', []), ('narrow-aprs', '500,900', 'shot-view-aprs', []), ('aprs', '1280,860', 'shot-view-aprs', []))]
         for j in jobs:
             j.communicate(timeout=100)
         sys.exit()

@@ -78,6 +78,18 @@ function solo() {
   w.run(1e6);
   assert.deepEqual(take(), []);                                        // and silence
 }
+{
+  const { w, l, from, take } = solo();                                 // closed from within ondata: DISC, and no answer with numbers of nothing after it
+  l.connect();
+  from(0x73, null, false);
+  l.ondata = () => l.close();
+  take();
+  from(0x00, enc('bye'));
+  w.run(5000);
+  assert.deepEqual(take(), ['53c']);
+  from(0x73, null, false);
+  assert.equal(l.state, 'off');
+}
 {                                                                      // refused; nobody there; an impossible number
   let t = solo(); t.l.connect(); t.from(0x1F, null, false); assert.equal(t.states.at(-1), 'off:refused');
   t = solo(); t.l.connect(); t.w.run(3.6e6); assert.equal(t.states.at(-1), 'off:silent'); assert.equal(t.take().length, 9);

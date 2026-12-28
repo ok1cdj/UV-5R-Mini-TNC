@@ -1,7 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Kiss, diag, frame, head, kiss, message, parse, parseCall, status, text } from '../docs/packet.js';
+import { Kiss, diag, frame, head, kiss, message, parse, parseCall, parsePlace, position, status, text } from '../docs/packet.js';
 
 const all = Uint8Array.from({ length: 256 }, (_, i) => i);
 for (const size of [1, 7, 20, 600]) {            // any pieces
@@ -22,6 +22,12 @@ assert.equal(head(parse(frame({ to: 'A', from: 'B', ctl: 0x24, info: [65] }))), 
 for (const bad of [[], f.subarray(0, 13), f.subarray(0, 21), f.subarray(0, 22)]) assert.equal(parse(Uint8Array.from(bad)), null);
 for (const bad of ['', 'TOOLONG', 'OK1CDJ-16', 'OK 1']) assert.equal(parseCall(bad), null);
 assert.equal(text(message('ok1xyz-9', 'zdar', 12)), ':OK1XYZ-9 :zdar{12');
+assert.equal(text(position({ lat: 49.0583333, lon: -72.0291667 }, '/-', 'Test')), '!4903.50N/07201.75W-Test');       // the example of the APRS 1.0.1 text
+assert.equal(text(position({ lat: -0.99999, lon: 9.99999 }, '/[')), '!0100.00S/01000.00E[');
+assert.throws(() => position({ lat: 0, lon: 0 }, '/[', 'x'.repeat(44)));
+for (const [s, lat, lon] of [['50.08354, 14.42211', 50.08354, 14.42211], ['50.5N, 14.25E', 50.5, 14.25], ['s33.9 w18.4', -33.9, -18.4], ['-1 -2', -1, -2], ['50.0835494°N, 14.4341414°E', 50.0835494, 14.4341414]])
+  assert.deepEqual(parsePlace(s), { lat, lon });
+for (const bad of ['', '50', '91, 0', '0, 181', '50,08 14,42', 'x, y']) assert.equal(parsePlace(bad), null, bad);
 assert.throws(() => message('OK1XYZ', 'x'.repeat(68), 1));
 assert.equal(text(Uint8Array.from([0xE9, 1])), 'é<01>');
 assert.deepEqual(diag(new TextEncoder().encode('D 1 22 3')), [1, 22, 3]);

@@ -69,10 +69,21 @@
         <legend data-t="what"></legend>
         <label><input type="radio" name="kind" value="status" checked><span data-t="status"></span></label>
         <label><input type="radio" name="kind" value="message"><span data-t="message"></span></label>
+        <label><input type="radio" name="kind" value="position"><span data-t="position"></span></label>
         <label><input type="radio" name="kind" value="raw"><span data-t="raw"></span></label>
       </fieldset>
       <label id="msgrow" hidden><span data-t="msgTo"></span><input id="msgto" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1XYZ-9"></label>
-      <label class="wide"><span data-t="text"></span><textarea id="text" rows="3"></textarea></label>
+      <div class="place" id="posrow" hidden>
+        <label><span data-t="place"></span><input id="place" autocomplete="off" spellcheck="false" placeholder="50.08354, 14.42211"></label>
+        <button class="plain" id="locate" type="button" data-t="locate"></button>
+        <label><span data-t="symbol"></span><select id="symbol">
+          <option value="/[" data-t="symPerson"></option><option value="/&gt;" data-t="symCar"></option><option value="/b" data-t="symBike"></option>
+          <option value="/-" data-t="symHouse"></option><option value="/;" data-t="symCamp"></option><option value="/s" data-t="symBoat"></option>
+        </select></label>
+        <p id="found" role="status"></p>
+        <p data-t="public"></p>
+      </div>
+      <label class="wide"><span id="textname" data-t="text"></span><textarea id="text" rows="3"></textarea></label>
       <label><span data-t="myCall"></span><input id="from" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1ABC-7" required></label>
       <label><span data-t="path"></span><input id="path" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="WIDE1-1"></label>
       <label><span data-t="to"></span><input id="to" autocomplete="off" autocapitalize="characters" spellcheck="false" value="APZUV5" required></label>

@@ -16,9 +16,9 @@ Paketový terminál, APRS a výpis provozu přes Bluetooth. Stačí Chrome na po
 
 [English](README.md) · [Jak to funguje (anglicky)](INSIDE.md)
 
-![Webová appka](pictures/page.png)
+![Webová appka spojená přes rádio se zkušební BBS](pictures/live-en.png)
 
-Stránka se simulovaným rádiem a BBS.
+Skutečné spojení: SOFT TNC 0.91 v UV-5R Mini a malá zkušební BBS na PC s IC-705, obojí do umělé zátěže. Stránka umí i česky.
 
 ## Proč další TNC
 
@@ -33,8 +33,10 @@ Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25
 Těch 64 paketů napodobuje osm druhů stanic: čisté, zašuměné, tiché, dlouhé, s hodinami o 1,5 % vedle a další. Druhé dvě appky dostaly 25. 12. 2026 obyčejné pakety.
 Jiní s nimi mají výsledky lepší: autor TNC BLE uvádí [asi 6 z 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
-**Je to beta.** Vyzkoušená je na jednom rádiu NRFB s SQ3A Edition 2.2.9b a se silným signálem z IC-705. Nevyzkoušené je rádio NRF, původní firmware Open UV-5R Mini,
-běžný provoz z antény a terminál na stránce se skutečnou stanicí. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+**Je to beta.** Vyzkoušená je na jednom rádiu NRFB s SQ3A Edition 2.2.9b a se silným signálem z IC-705. Nevyzkoušené je rádio NRF, původní firmware Open UV-5R Mini
+a běžný provoz z antény. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+
+S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
 
 ## Použití
 
@@ -46,6 +48,9 @@ běžný provoz z antény a terminál na stránce se skutečnou stanicí. [Napi�
 
 **Vysílání:** zdroj musí být VFO (šipky) a přes Bluetooth je potřeba zmáčknout 0, po každém otevření appky znovu, protože se může připojit kdokoli v dosahu. Rádio vysílá na
 kmitočtu svého VFO, jakmile je kanál volný.
+
+**Poloha.** Na stránce v záložce APRS zvolte Polohu a pak *Zjistit polohu*, nebo ji napište. Dokud nestisknete Vyslat, nic se neodešle; potom je veřejná i s vaší značkou.
+Stránka si ji neukládá.
 
 **Jiné programy.** Packet Commander na iPadu přes appku přijímá. Služba Bluetooth je podle
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), takže další programy, které ji znají, by měly fungovat; vyzkoušené nejsou. Po kabelu je to KISS TNC,

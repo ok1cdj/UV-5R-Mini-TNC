@@ -18,7 +18,7 @@ body { margin: 0; background: var(--case); color: var(--ink); padding-bottom: ca
 h1, h2, summary, .lamps, .tabs button { font-family: "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Noto Sans", sans-serif; font-stretch: condensed; }
 h2, summary { margin: 0; font-size: 1.25rem; font-weight: 700; }
 p { margin: 0; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 a { color: var(--key); font-weight: 700; }
@@ -55,7 +55,7 @@ main { display: grid; gap: 1rem; max-width: 80rem; margin: 0 auto; padding: 0 1r
 main:not([data-view=term]) .term, main:not([data-view=aprs]) .aprs, main:not([data-view=mon]) .mon { display: none; }
 
 label > span { display: block; font-size: .9rem; color: var(--soft); }
-input:not([type=radio]), textarea { width: 100%; min-height: 2.75rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); }
+input:not([type=radio]), select, textarea { width: 100%; min-height: 2.75rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); }
 textarea { display: block; resize: vertical; font-family: var(--mono); }
 #lme, #lpeer, #lpath, #from, #to, #path, #msgto { font-family: var(--mono); text-transform: uppercase; }
 ::placeholder { color: var(--soft); opacity: .65; }
@@ -81,7 +81,12 @@ textarea { display: block; resize: vertical; font-family: var(--mono); }
 #tform button { min-height: 2.75rem; border: 0; border-radius: .4rem; padding: 0 1rem; background: #2d484b; color: #e3ebe5; font: 700 1rem Roboto, "Noto Sans", system-ui, sans-serif; }
 
 #form { display: grid; gap: .8rem 1rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-.kinds, .wide, .buttons { grid-column: 1 / -1; }
+.kinds, .wide, .buttons, .place { grid-column: 1 / -1; }
+.place:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .75rem; }
+.place label { flex: 1 1 13rem; }
+.place label:last-of-type { flex: 1 1 8rem; }
+.place p { flex: 1 0 100%; margin: 0; font-size: .9rem; color: var(--soft); }
+.place p:empty { display: none; }
 .kinds { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; border: 0; }
 .kinds legend { padding: 0 0 .2rem; font-size: .9rem; color: var(--soft); }
 .kinds label { position: relative; }

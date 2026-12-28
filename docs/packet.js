@@ -101,6 +101,25 @@ export function head(p) {
 
 export const status = t => new TextEncoder().encode('>' + t);
 
+// '50.08354, 14.42211', also with N S E W behind or before the numbers -> { lat, lon }, or null
+export function parsePlace(t) {
+  const m = /^([NS]?)\s*(-?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS]?)[\s,;]+([EW]?)\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW]?)$/.exec(String(t).trim().toUpperCase());
+  if (!m) return null;
+  const lat = +m[2] * ((m[1] || m[3]) === 'S' ? -1 : 1), lon = +m[5] * ((m[4] || m[6]) === 'W' ? -1 : 1);
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
+// An APRS position without time: hundredths of a minute, so within some 10 m. symbol: the table and the sign, like '/['
+export function position({ lat, lon }, symbol, comment = '') {
+  const part = (v, digits, signs) => {
+    const n = Math.round(Math.abs(v) * 6000);           // rounded as a whole: never 60.00 minutes
+    return String(Math.floor(n / 6000)).padStart(digits, '0') + (n % 6000 / 100).toFixed(2).padStart(5, '0') + signs[v < 0 ? 1 : 0];
+  };
+  const c = new TextEncoder().encode(comment);
+  if (c.length > 43) throw new Error('an APRS position: a comment of up to 43 bytes');
+  return Uint8Array.from([...new TextEncoder().encode('!' + part(lat, 2, 'NS') + symbol[0] + part(lon, 3, 'EW') + symbol[1]), ...c]);
+}
+
 export function message(to, t, n) {
   if (!parseCall(to)) throw new Error(`not a call sign: ${to}`);
   if (/[|~{]/.test(t) || t.length > 67) throw new Error('an APRS message: up to 67 characters, not | ~ {');

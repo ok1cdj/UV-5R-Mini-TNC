@@ -27,6 +27,9 @@ setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent].joi
 dev.name = 'UV5R TNC';
 dev.gatt = { connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async u => u.startsWith('00000002') ? tx : rx }) }), disconnect: () => dev.dispatchEvent(new Event('gattserverdisconnected')) };
 Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dev } });
+let place = null, asks = 0;
+Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (ok, no) => { asks++; setTimeout(() => place ? ok({ coords: place }) : no({ code: 1 }), 300); } } });
+const pick = v => { const r = document.querySelector(`[name=kind][value=${v}]`); r.checked = true; r.onchange(); };
 await import('./ui.js');
 
 const out = [], is = (what, ok, more = '') => out.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ': ' + more}`);
@@ -45,6 +48,7 @@ if (!location.hash.includes('idle')) {
     $('line').value = 'l'; $('lsend').click(); await z(17000);
     hear('OK2ABC-7', 'APRS', ['WIDE1-1'], '>QRV 145.500'); await z(400);
     const v = location.hash.match(/view-(\w+)/); if (v) $('tab-' + v[1]).click();
+    if (location.hash.includes('pos')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; pick('position'); $('text').value = 'Zkouška z UV-5R Mini'; $('locate').click(); }
   } else {
     is('the radio connected', lit('bt') && $('start').hidden && !on, `diagnostics on ${on}`);
     hear('OK1XYZ', 'APRS', ['WIDE1-1'], '<b>x</b>');
@@ -57,6 +61,15 @@ if (!location.hash.includes('idle')) {
     allow = true; $('four').click(); await z(7000);
     is('four transmitted', marks().slice(0, 4).every(m => m === 'odvysíláno'), marks().join());
     is('diagnostics off again, lamp too', !on && !lit('tx'));
+    pick('position'); $('text').value = ''; $('send').click(); await z(50);
+    is('no position, nothing sent', $('note').classList.contains('bad') && marks().length === 5 && !asks, $('note').textContent);
+    $('locate').click(); await z(500);
+    is('position not allowed', $('note').textContent.startsWith('Prohlížeč polohu nepovolil') && !$('locate').disabled, $('note').textContent);
+    place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12.3 }; $('locate').click(); await z(500);
+    is('position shown, not sent yet', $('place').value === '50.08354, 14.42211' && $('found').textContent.includes('±12 m') && marks().length === 5, $('place').value);
+    $('send').click(); await z(7000);
+    is('position transmitted', marks().length === 6 && marks()[0] === 'odvysíláno' && $('log').firstChild.textContent.includes('!5005.01N/01425.33E['), $('log').firstChild.textContent);
+    is('position not kept', !Object.values(localStorage).some(x => x.includes('50.08')));
     allow = false; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(14000);
     is('told that the radio does not transmit', screen().includes('neodvysílalo'), screen());
     allow = true; await z(60000);
@@ -68,7 +81,7 @@ if (!location.hash.includes('idle')) {
     is('English', $('lgo').textContent === 'End the connection' && document.documentElement.lang === 'en'); $('language').click();
     $('line').value = 'b'; $('lsend').click(); await z(90000);
     is('the BBS closed it', !lit('con') && screen().trim().endsWith('Stanice spojení ukončila.'), screen());
-    is('fewer events skipped meanwhile', asked.join() === 'I240 3,I240 6', asked.join());
+    is('the link left as it is', !asked.length, asked.join());
     $('lgo').click(); await z(30000); $('connect').click(); await z(200);
     is('the radio gone', !lit('bt') && !lit('con') && screen().trim().endsWith('spojení je pryč.'), screen());
     is('pieces of 20 bytes', longest === 20, String(longest));

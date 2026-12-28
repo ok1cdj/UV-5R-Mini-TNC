@@ -1,18 +1,18 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
-import { DATA, HARD, diag, frame, head, message, parse, parseCall, status, text } from './packet.js';
+import { DATA, HARD, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';
 import { TEXTS } from './texts.js';
 
 const $ = id => document.getElementById(id);
-const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'lme', 'lpeer', 'lpath'];
+const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'symbol', 'lme', 'lpeer', 'lpath'];   // kept in the browser. The place is not, on purpose
 const WAIT = 25000;                  // ms for the radio to say that a packet went out
 const SENT = 18;                     // the number in the diagnostics that counts transmitted frames (from 0.8)
 const SPAN = 120000;                 // ms on the tape
 const keep = { get: k => { try { return localStorage.getItem('packet.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('packet.' + k, v); } catch { /* a private window */ } } };
 
 let lang = keep.get('lang') ?? (/^(cs|sk)/.test(navigator.language) ? 'cs' : 'en');
-let name = null, base = null, waiting = [], heard = 0, sent = 0, msgno = Math.floor(Math.random() * 900) + 100, asking = false, link = null, decode = null, note = ['', false];
+let name = null, base = null, waiting = [], heard = 0, sent = 0, msgno = Math.floor(Math.random() * 900) + 100, asking = false, found = null, link = null, decode = null, note = ['', false];
 let bars = [];                       // { at, ms, tx }
 const t = (k, ...a) => TEXTS[lang][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 
@@ -91,6 +91,7 @@ function speak() {
   say(...note);
   counts();
   linkText();
+  kinds();
 }
 
 function view(v) {
@@ -210,8 +211,6 @@ function linkText() {
 function linked(s, why) {
   if (s === 'up' && !why) { put(t('upWith', link.peer), 'info'); }
   if (why && s !== 'closing') put(TEXTS[lang].why[why], 'info');
-  // While connected the radio should hear this page sooner: fewer events skipped, for some more audio samples
-  if (s === 'connecting' || s === 'off') tnc.send(HARD, new TextEncoder().encode(s === 'off' ? 'I240 6' : 'I240 3')).catch(() => {});
   if (s === 'off') link = null;
   linkText();
   lamps();
@@ -266,16 +265,48 @@ function build() {
     need(parseCall($('msgto').value), 'badMsgTo');
     need(v.length <= 67 && !/[|~{\n]/.test(v), 'badMessage');
     info = message($('msgto').value, v, msgno++);
+  } else if (kind() === 'position') {
+    const at = parsePlace($('place').value);
+    need(at, 'badPlace');
+    need(new TextEncoder().encode(v).length <= 43 && !/[|~\n]/.test(v), 'badComment');
+    return frame({ to, from, path, info: position(at, $('symbol').value, v) });
   } else info = kind() === 'status' ? status(v) : new TextEncoder().encode(v);
   need(v.length && info.length <= 256, 'badText');
   return frame({ to, from, path, info });
 }
 
+function kinds() {
+  const k = kind();
+  $('msgrow').hidden = k !== 'message';
+  $('posrow').hidden = k !== 'position';
+  $('four').hidden = k === 'position';     // the same place four times helps nobody
+  $('textname').textContent = t(k === 'position' ? 'comment' : 'text');
+  $('found').textContent = found ? t('found', found.at, found.m) : '';
+}
+
+// Asked for only on the button, shown before anything is transmitted, and never kept
+$('locate').onclick = () => {
+  if (!navigator.geolocation) return say('noPlace', true);
+  $('locate').disabled = true;
+  say('locating');
+  navigator.geolocation.getCurrentPosition(p => {
+    $('locate').disabled = false;
+    $('place').value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;
+    found = { at: new Date().toLocaleTimeString('cs-CZ'), m: Math.round(p.coords.accuracy) };
+    say('');
+    kinds();
+  }, e => {
+    $('locate').disabled = false;
+    say(e.code === 1 ? 'placeDenied' : 'noPlace', true);
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+};
+$('place').oninput = () => { found = null; kinds(); };
+
 async function send(times) {
   try {
     const frames = Array.from({ length: times }, build);
     need(base !== null, 'waitState');
-    for (const f of ['from', 'to', 'path', 'msgto', 'text']) keep.set(f, $(f).value);
+    for (const f of ['from', 'to', 'path', 'msgto', 'text', 'symbol']) keep.set(f, $(f).value);
     say('');
     for (const f of frames) {
       expect(hand(f, 'waits'), WAIT * times, 'notSent');
@@ -305,7 +336,7 @@ $('form').onsubmit = e => { e.preventDefault(); send(1); };
 $('four').onclick = () => send(4);
 $('clear').onclick = () => { $('log').replaceChildren(); $('empty').hidden = false; heard = sent = 0; counts(); };
 $('language').onclick = () => { lang = lang === 'cs' ? 'en' : 'cs'; keep.set('lang', lang); speak(); };
-for (const r of document.querySelectorAll('[name=kind]')) r.onchange = () => { $('msgrow').hidden = kind() !== 'message'; };
+for (const r of document.querySelectorAll('[name=kind]')) r.onchange = kinds;
 for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => view(b.dataset.view);
 
 for (const f of FIELDS) $(f).value = keep.get(f) ?? $(f).value;
