@@ -26,6 +26,10 @@ SOFT TNC works both ways, receiving and transmitting. The web app uses Bluetooth
 
 A real connection: SOFT TNC 0.91 in a UV-5R Mini, and a small test BBS on a PC with an IC-705, both on dummy loads.
 
+<img src="pictures/radio.jpg" width="260" alt="The radio with SOFT TNC: packets of the test BBS on the display">
+
+Packets of that BBS on the radio's display.
+
 ## Why another TNC
 
 Other apps receive with the FSK modem inside the radio chip, which was not made for AX.25. This one reads the received sound and decodes it in software.

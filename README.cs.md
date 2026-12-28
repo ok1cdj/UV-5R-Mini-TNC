@@ -25,6 +25,10 @@ SOFT TNC umí přijímat i vysílat oběma způsoby. Webová appka používá Bl
 
 Skutečné spojení: SOFT TNC 0.91 v UV-5R Mini a malá zkušební BBS na PC s IC-705, obojí do umělé zátěže. Stránka umí i česky.
 
+<img src="pictures/radio.jpg" width="260" alt="Rádio se SOFT TNC: pakety zkušební BBS na displeji">
+
+Pakety z BBS na displeji rádia.
+
 ## Proč další TNC
 
 Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25 není dělaný. Tahle čte přijatý zvuk a dekóduje ho programem.
