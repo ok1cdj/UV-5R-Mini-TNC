@@ -121,6 +121,15 @@ if (!location.hash.includes('idle')) {
     $('line').value = '<b>q</b>'; $('lsend').click(); await z(90);
     is('STA lamp while it waits', lit('sta')); await z(90000);
     is('the answer whole, no HTML in it', screen().includes('<i><b>q</b></i> '.repeat(20)) && !$('screen').querySelector('b,i') && !lit('sta'), screen());
+    let file = null, called = ''; const made = URL.createObjectURL, press = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = b => { file = b; return 'blob:x'; }; HTMLAnchorElement.prototype.click = function () { called = this.download; };
+    for (let i = 0; i < 230; i++) { note(P.kiss(0, P.frame({ from: 'OK1LOG', to: 'APRS', info: E('>line ' + i + '\r') }))); }
+    $('savelog').click(); URL.createObjectURL = made; HTMLAnchorElement.prototype.click = press;
+    const saved = (await file.text()).trimEnd().split('\r\n');
+    $('tab-mon').click(); await z(50);
+    is('traffic in a window of its own size, 200 rows', $('log').children.length === 200 && $('log').scrollHeight > $('log').clientHeight && $('log').clientHeight < innerHeight, $('log').clientHeight + ' of ' + $('log').scrollHeight);
+    $('tab-term').click();
+    is('saved whole, also what the window dropped', /^tnc-\d{4}-\d\d-\d\d-\d{6}\.txt$/.test(called) && saved.length > 230 && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d RX OK1XYZ>APRS,WIDE1-1:<b>x<\/b>$/.test(saved[0]) && saved.at(-1).endsWith('OK1LOG>APRS:>line 229<0D>') && saved.some(x => x.includes(' TX ') && x.endsWith('[odvysíláno]')), called + ' ' + saved[0] + ' ' + saved.at(-1));
     $('language').click();
     is('English', $('lgo').textContent === 'End the connection' && document.documentElement.lang === 'en'); $('language').click();
     is('stations used are offered', opts('nodes') === 'OK0NAG-1' && opts('mates').startsWith('OK1XYZ-9'), opts('nodes') + '|' + opts('mates'));

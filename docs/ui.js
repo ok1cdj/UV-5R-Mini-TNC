@@ -111,7 +111,9 @@ function view(v) {
 
 // ---- the traffic
 const lines = b => text(b).replace(/<0D><0A>|<0D>|<0A>/g, '⏎');
-function row(cls, title, body, mark) {
+const SHOWN = 200, KEPT = 5000;      // rows in the window; packets for the file
+let past = [];                       // { at, cls, says, mark }
+function row(cls, title, body, mark, whole = body) {
   const li = document.createElement('li'), at = document.createElement('time'), h = document.createElement('b'), m = document.createElement('em');
   li.className = cls;
   at.textContent = new Date().toLocaleTimeString('cs-CZ');
@@ -125,7 +127,11 @@ function row(cls, title, body, mark) {
   }
   $('empty').hidden = true;
   $('log').prepend(li);
-  while ($('log').children.length > 500) $('log').lastChild.remove();
+  li.past = { at: new Date(), cls, says: title + (whole ? ':' + whole : ''), mark: '' };
+  past.push(li.past);
+  if (past.length > KEPT) past.shift();
+  $('savelog').disabled = false;
+  while ($('log').children.length > SHOWN) $('log').lastChild.remove();
   return li;
 }
 
@@ -140,7 +146,7 @@ function onframe({ cmd, data }) {
   heard++;
   bar(data.length, false);
   if (p) {
-    row('rx', head(p), p.info ? lines(p.info) : '');
+    row('rx', head(p), p.info ? lines(p.info) : '', '', p.info ? text(p.info) : '');
     link?.receive(p);
     lamps();
     if (p.from !== $('lme').value.trim().toUpperCase()) {
@@ -157,7 +163,7 @@ function onframe({ cmd, data }) {
 }
 
 function hand(f, mark) {             // a frame to the radio
-  const p = parse(f), w = { li: row('tx', head(p), p.info ? lines(p.info) : '', mark) };
+  const p = parse(f), w = { li: row('tx', head(p), p.info ? lines(p.info) : '', mark, p.info ? text(p.info) : '') };
   sent++;
   bar(f.length, true);
   return w;
@@ -189,7 +195,7 @@ function ask(on) {
 
 function mark(w, k, cls) {
   clearTimeout(w.timer);
-  w.li.querySelector('em').textContent = t(k);
+  w.li.querySelector('em').textContent = w.li.past.mark = t(k);
   w.li.classList.add(cls);
 }
 
@@ -539,7 +545,16 @@ $('connect').onclick = async () => {
 };
 $('form').onsubmit = e => { e.preventDefault(); send(1); };
 $('four').onclick = () => send(4);
-$('clear').onclick = () => { $('log').replaceChildren(); $('empty').hidden = false; heard = sent = 0; counts(); };
+$('savelog').onclick = () => {        // a line a packet, bytes that can't be seen as <XX>
+  const two = n => String(n).padStart(2, '0'), day = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time = (d, c) => [d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(c);
+  const all = past.map(x => `${day(x.at)} ${time(x.at, ':')} ${x.cls.toUpperCase()} ${x.says}${x.mark ? `   [${x.mark}]` : ''}\r\n`);
+  const a = document.createElement('a'), now = new Date();
+  a.href = URL.createObjectURL(new Blob(all, { type: 'text/plain;charset=utf-8' }));
+  a.download = `tnc-${day(now)}-${time(now, '')}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('clear').onclick = () => { past = []; $('savelog').disabled = true; $('log').replaceChildren(); $('empty').hidden = false; heard = sent = 0; counts(); };
 $('language').onclick = () => { lang = lang === 'cs' ? 'en' : 'cs'; keep.set('lang', lang); speak(); };
 for (const r of document.querySelectorAll('[name=kind]')) r.onchange = kinds;
 for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => view(b.dataset.view);
