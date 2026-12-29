@@ -28,6 +28,9 @@ Raise `version` in `softtnc/manifest.json` and `APP_VERSION` in `softtnc/softtnc
   | 1005 ms | 0 | 16 | |
 
   What the phone sends may wait up to 1.8 s.
+- **BLUETOOTH in the radio's menu** has to be off. On, the system advertises its serial link every 100 ms, also while a phone is connected to the app. Open UV-5R Mini 1.0.28,
+  2026-12-29, without the battery readings: 115 samples lost a second with it on, 7 with it off, 42 with it off and no phone connected. 1.0.28 puts the last sample in for the lost ones
+  itself, so the app does not see them and its straight line is not used there.
 - **Packets wait for the end of the transmission** (0.91), 10 s at most, before they go to the phone. Long frames of a test BBS received, repeats counted too:
 
   | Version, events skipped | Alone or first | Right after another |
