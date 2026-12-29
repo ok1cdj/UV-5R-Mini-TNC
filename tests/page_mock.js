@@ -55,7 +55,7 @@ if (location.hash.includes('kept')) {
     allow = true;
     hear('OK1XYZ-9', 'APRS', ['WIDE1-1'], '!5005.12N/01425.33E>Na cestě do Prahy');
     await z(9000);
-    hear('OK0BAF-2', 'APRS', [], '!4950.10N/01410.20E#Digi Brdy');
+    hear('OK0BAF-2', 'APRS', [], '!4950.10N101410.20E#Digi Brdy');
     $('from').value = 'OK1CDJ-7'; $('text').value = 'Zkouška TNC v UV-5R Mini';
     $('send').click(); await z(9000);
     $('lme').value = 'OK1CDJ'; $('lpeer').value = 'OK0NAG-1'; $('lgo').click(); await z(20000);
@@ -79,7 +79,9 @@ if (location.hash.includes('kept')) {
     is('no map before it is asked for', $('map').hidden && !performance.getEntriesByType('resource').some(r => /leaflet\.js|maptiles/.test(r.name)));
     $('tab-stations').click(); $('mapgo').click(); await z(2500);
     const mk = () => [...document.querySelectorAll('#map .mark')];
-    is('the map with a station and an object', mk().map(m => m.textContent).sort().join() === '📍RALLY,🚗OK1MOB-9' && document.querySelectorAll('#map .leaflet-tile-loaded').length > 0 && !$('mapsays').textContent, mk().map(m => m.textContent).join());
+    is('the map with a station and an object', mk().map(m => m.textContent).sort().join() === 'OK1MOB-9,RALLY' && document.querySelectorAll('#map .leaflet-tile-loaded').length > 0 && !$('mapsays').textContent, mk().map(m => m.textContent).join());
+    const pic = [...document.querySelectorAll('.symbol')].map(i => getComputedStyle(i)); await Promise.all([0, 1, 2].map(n => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { is('symbols ' + n, i.naturalWidth === 1024 && i.naturalHeight === 384); r(); }; i.src = `aprs-symbols-64-${n}.png`; })));
+    is('APRS symbols in the list and on the map', pic.length === 5 && pic.every(c => c.backgroundImage.includes('aprs-symbols-64-') && c.width === '32px'), pic.map(c => c.backgroundImage + c.width).join());
     is('Mapy.com credited', !!document.querySelector('#map .mapy-logo img') && $('map').textContent.includes('© Seznam.cz'));
     mk().find(m => m.textContent.includes('MOB')).click(); await z(500);
     is('a bubble, no HTML in it', document.querySelector('.leaflet-popup-content')?.textContent.includes('<b>Brdy</b>') && !!document.querySelector('.leaflet-popup [data-call="OK1MOB-9"]'), document.querySelector('.leaflet-popup-content')?.textContent);

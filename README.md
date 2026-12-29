@@ -106,6 +106,7 @@ an APRS or packet program.
   [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps).
 - [Bandit](https://github.com/cvhviz/Open-UV5R-Mini) by cvhviz: the received sound read inside the processor.
 - [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) by MegaTheLEGEND and contributors: the firmware, its AX.25 and its demodulator.
+- [APRS symbols](https://github.com/hessu/aprs-symbols/) by OH7LZB, on the page ([copyright](docs/aprs-symbols-license.txt)).
 
 ## Licence
 

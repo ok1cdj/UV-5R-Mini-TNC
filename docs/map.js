@@ -2,7 +2,7 @@
 // The map of the stations heard, from Mapy.com. ui.js takes this file and Leaflet only when somebody opens the map: until then nothing
 // is asked of Mapy.com. Its terms: the logo and the copyright stay in sight, tiles are not stored (sw.js leaves other sites alone).
 import * as L from './leaflet.js';
-import { sign } from './aprs.js';
+import { icon } from './symbols.js';
 import { KEY } from './mapkey.js';
 
 const MAPY = 'https://api.mapy.com/';
@@ -43,10 +43,10 @@ export function createMap(box, { about, ontiles }) {
         }
         m.heard = e;
         if (m.sym !== e.at.sym) {
-          const d = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b');
-          i.textContent = sign(m.sym = e.at.sym);
+          const d = document.createElement('div'), b = document.createElement('b');
+          m.sym = e.at.sym;
           b.textContent = e.name;
-          d.append(i, b);
+          d.append(icon(m.sym), b);
           m.setIcon(L.divIcon({ className: 'mark', html: d, iconSize: null }));
         }
         m.setLatLng([e.at.lat, e.at.lon]).addTo(map);

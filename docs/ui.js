@@ -1,7 +1,8 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import { DATA, HARD, ack, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
 import { Messages } from './messages.js';
-import { Stations, read, sign, via } from './aprs.js';
+import { Stations, read, via } from './aprs.js';
+import { icon } from './symbols.js';
 import { KEY } from './mapkey.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';
@@ -426,10 +427,8 @@ function roll() {
   $('here').hidden = !!here;
   $('herehint').textContent = here ? t('hereIs', $('place').value) : t('noHere');
   $('stations').replaceChildren(...l.map(e => {
-    const li = document.createElement('li'), icon = document.createElement('i'), { box, button } = about(e);
-    icon.textContent = sign(e.at?.sym);
-    icon.setAttribute('aria-hidden', 'true');
-    li.append(icon, box, ...(button ? [button] : []));
+    const li = document.createElement('li'), { box, button } = about(e);
+    li.append(icon(e.at?.sym), box, ...(button ? [button] : []));
     return li;
   }));
   if (had) [...$('stations').querySelectorAll('button')].find(b => b.dataset.call === had)?.focus();

@@ -35,7 +35,7 @@ export const TEXTS = {
     helpMore: [['Vysílání', 'Rádio vysílá na kmitočtu svého VFO, jakmile je kanál volný. Zdroj v appce musí být VFO a vysílání se povoluje klávesou 0, po každém otevření appky znovu.'],
       ['Odvysíláno', 'Rádio paket poslalo do éteru. Jestli ho někdo přijal, z toho poznat nejde.'],
       ['Pás nahoře', 'Každý proužek je jeden paket, široký podle délky vysílání. Nahoře přijaté, dole předané rádiu.']],
-    coffee: 'Kup mi kafe', source: 'Zdrojový kód a návod', moreApps: 'Další appky od OK1CDJ', noBuild: 'nezveřejněná verze',
+    coffee: 'Kup mi kafe', source: 'Zdrojový kód a návod', moreApps: 'Další appky od OK1CDJ', noBuild: 'nezveřejněná verze', symbolsBy: 'Symboly APRS od OH7LZB',
   },
   en: {
     other: 'Česky', connect: 'Connect the radio', disconnect: 'Disconnect the radio',
@@ -71,6 +71,6 @@ export const TEXTS = {
     helpMore: [['Transmitting', 'The radio transmits on its VFO frequency as soon as the channel is free. The source in the app has to be VFO, and key 0 allows it, anew each time the app is opened.'],
       ['Transmitted', 'The radio put the packet on the air. It does not say whether anybody received it.'],
       ['The strip above', 'Each bar is one packet, as wide as its time on the air. Received ones above, those handed to the radio below.']],
-    coffee: 'Buy me a coffee', source: 'Source code and manual', moreApps: 'More apps by OK1CDJ', noBuild: 'not published',
+    coffee: 'Buy me a coffee', source: 'Source code and manual', moreApps: 'More apps by OK1CDJ', noBuild: 'not published', symbolsBy: 'APRS symbols by OH7LZB',
   },
 };

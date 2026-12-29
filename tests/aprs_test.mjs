@@ -1,6 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
-import { Stations, distance, read, sign, via } from '../docs/aprs.js';
+import { Stations, distance, read, via } from '../docs/aprs.js';
+import { symbol } from '../docs/symbols.js';
 import { frame, message, parse, position } from '../docs/packet.js';
 
 const E = s => Uint8Array.from(s, c => c.charCodeAt(0));
@@ -81,5 +82,6 @@ assert.equal(new Stations(s.save(), 2000 + 90 * 24 * 3600e3).list().length, 1);
 for (const bad of ['', 'x', '{}', '[1,null,{}]', undefined]) assert.equal(new Stations(bad).list().length, 0);
 for (let i = 0; i < 1100; i++) s.hear(ui('>x', `O${i}A`), '', 8000 + i);
 assert.ok(s.list().length === 1000 && s.list()[0].name === 'O1099A');
-assert.deepEqual([sign('/>'), sign('3#'), sign(null), sign('/K'), sign('\\K'), sign('YY')], ['🚗', '📡', '📻', '🏫', '📻', '📍']);
+assert.deepEqual([symbol('/!'), symbol('/>'), symbol('\\K'), symbol('1#'), symbol('Lr')], [[[0, 0, 0]], [[0, 13, 1]], [[1, 10, 2]], [[2, 0, 1], [1, 2, 0]], [[2, 11, 2], [1, 1, 5]]]);   // table, column, row
+for (const none of [null, undefined, '', '/', '/\x7F', 'á>']) assert.deepEqual(symbol(none), [[1, 13, 0]]);
 console.log('PASS');
