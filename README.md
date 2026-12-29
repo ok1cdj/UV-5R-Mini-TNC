@@ -38,10 +38,11 @@ Other apps receive with the FSK modem inside the radio chip, which was not made 
 
 | Signal from an IC-705 into a dummy load | Received |
 | --- | --- |
-| SOFT TNC 0.8, Bluetooth connected | 57 of 64 |
 | SOFT TNC 0.93 on Open UV-5R Mini 1.0.28, Bluetooth connected, *BLUETOOTH* in the radio's menu on | 61 of 64 |
-| SOFT TNC 0.92, the same | 39 of 64 |
-| SOFT TNC 0.92, *BLUETOOTH* in the menu off | 55 of 64 |
+| SOFT TNC 0.93 on SQ3A Edition 2.2.9b, the same, two runs | 52 and 60 of 64 |
+| SOFT TNC 0.8 on SQ3A Edition 2.2.9b, Bluetooth connected | 57 of 64 |
+| SOFT TNC 0.92 on 1.0.28, *BLUETOOTH* in the menu on | 39 of 64 |
+| SOFT TNC 0.92 on 1.0.28, *BLUETOOTH* in the menu off | 55 of 64 |
 | TNC BLE 0.6 (the chip's modem) | 0 of 5 |
 | The APRS app of SQ3A 2.2.9b (the chip's modem) | 0 of 10 |
 
@@ -49,7 +50,7 @@ The 64 packets imitate eight kinds of station: clean, noisy, quiet, long, with a
 2026-12-25. Others report better results with them: the author of TNC BLE [about 6 of 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
 **This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and with Open UV-5R Mini 1.0.28, and a strong signal from an IC-705. On 1.0.28 only receiving
-was tried. 0.93 was tried on 1.0.28 only. Not tried: an NRF radio and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+was tried. Not tried: an NRF radio and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
