@@ -3,8 +3,8 @@
 > [!IMPORTANT]
 > **Není potřeba žádná úprava rádia.** Nic se nepájí a rádio se neotevírá.
 
-KISS TNC pro APRS a paket rádio, 1200 Bd (Bell 202, AX.25), pro rádia s firmwarem [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A), což je verze
-[Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini). Přijaté pakety předává telefonu nebo počítači přes Bluetooth nebo programovací kabel a jejich pakety vysílá.
+KISS TNC pro APRS a paket rádio, 1200 Bd (Bell 202, AX.25), pro rádia s firmwarem [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini)
+nebo s jeho verzí [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A). Přijaté pakety předává telefonu nebo počítači přes Bluetooth nebo programovací kabel a jejich pakety vysílá.
 
 ## 💻 [Otevřít webovou appku: uv5r-tnc.ok1cdj.com](https://uv5r-tnc.ok1cdj.com/)
 
@@ -15,7 +15,9 @@ Paketový terminál, APRS a výpis provozu přes Bluetooth. Stačí Chrome na po
 SOFT TNC umí přijímat i vysílat oběma způsoby. Webová appka používá Bluetooth. Po programovacím kabelu je rádio sériový KISS TNC pro programy v počítači:
 [jak ho připojit](#po-kabelu).
 
-## 📻 [Nainstalovat SOFT TNC do rádia](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)
+## 📻 Nainstalovat SOFT TNC do rádia
+
+Vyberte stránku firmwaru, který máte v rádiu: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** nebo **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. [Postup](#použití) je níže.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/ok1cdj)
 
@@ -42,15 +44,17 @@ Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25
 Těch 64 paketů napodobuje osm druhů stanic: čisté, zašuměné, tiché, dlouhé, s hodinami o 1,5 % vedle a další. Druhé dvě appky dostaly 25. 12. 2026 obyčejné pakety.
 Jiní s nimi mají výsledky lepší: autor TNC BLE uvádí [asi 6 z 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
-**Je to beta.** Vyzkoušená je na jednom rádiu NRFB s SQ3A Edition 2.2.9b a se silným signálem z IC-705. Nevyzkoušené je rádio NRF, původní firmware Open UV-5R Mini
-a běžný provoz z antény. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+**Je to beta.** Vyzkoušená je na jednom rádiu NRFB s SQ3A Edition 2.2.9b a se silným signálem z IC-705. Nevyzkoušené je rádio NRF, Open UV-5R Mini
+(pro 1.0.28 se přeloží) a běžný provoz z antény. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
 
 S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
 
 ## Použití
 
-1. Otevřete [stránku Apps s předvyplněným repozitářem](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps). V části *Apps from other people* stiskněte Add, připojte
+1. Otevřete stránku Apps firmwaru, který máte v rádiu, s předvyplněným repozitářem: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** nebo **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. Stiskněte Add, připojte
    rádio a nainstalujte SOFT TNC. Ručně totéž: vložte `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+   29. 12. 2026 měla stránka SQ3A soubory pro překlad appek pro 2.2.9b, ale pro 2.3.4 až 2.3.8 na serveru chyběly a instalace končí chybou `404`. Opravit to jde jen na té stránce,
+   v rádiu se nic nezmění.
 2. V rádiu otevřete SOFT TNC. Klávesa V/M zapne Bluetooth.
 3. Otevřete [webovou appku](https://uv5r-tnc.ok1cdj.com/) a připojte se k `UV5R TNC`. Nic se nepáruje. V Chromu na Linuxu nejdřív zapněte
    `chrome://flags/#enable-experimental-web-platform-features`.

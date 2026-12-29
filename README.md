@@ -3,8 +3,8 @@
 > [!IMPORTANT]
 > **No hardware modification needed.** Nothing to solder, the radio stays closed.
 
-A KISS TNC for APRS and packet radio, 1200 Bd (Bell 202, AX.25), for radios with the [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A) of the
-[Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) firmware. It hands the packets to a phone or a computer over Bluetooth, or over the programming cable,
+A KISS TNC for APRS and packet radio, 1200 Bd (Bell 202, AX.25), for radios with the [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) firmware
+or its [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-SQ3A). It hands the packets to a phone or a computer over Bluetooth, or over the programming cable,
 and transmits theirs.
 
 ## 💻 [Open the web app: uv5r-tnc.ok1cdj.com](https://uv5r-tnc.ok1cdj.com/)
@@ -16,7 +16,9 @@ A packet terminal, APRS and a list of the traffic, over Bluetooth. Chrome on a c
 SOFT TNC works both ways, receiving and transmitting. The web app uses Bluetooth. Over the programming cable the radio is a serial KISS TNC for programs on a computer:
 [how to connect it](#over-the-cable).
 
-## 📻 [Install SOFT TNC on the radio](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)
+## 📻 Install SOFT TNC on the radio
+
+Pick the page of the firmware that is in your radio: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** or **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. [Steps](#use) below.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/ok1cdj)
 
@@ -43,15 +45,17 @@ Other apps receive with the FSK modem inside the radio chip, which was not made 
 The 64 packets imitate eight kinds of station: clean, noisy, quiet, long, with a clock 1.5 % off and others. The other two apps got plain packets, on
 2026-12-25. Others report better results with them: the author of TNC BLE [about 6 of 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
-**This is a beta.** It was tried on one NRFB radio with SQ3A Edition 2.2.9b and a strong signal from an IC-705. Not tried: an NRF radio, the original Open UV-5R Mini
-firmware and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+**This is a beta.** It was tried on one NRFB radio with SQ3A Edition 2.2.9b and a strong signal from an IC-705. Not tried: an NRF radio, Open UV-5R Mini
+(for 1.0.28 it builds) and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
 ## Use
 
-1. Open the [Apps page with this repository filled in](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps). Under *Apps from other people* press Add, connect the
+1. Open the Apps page of the firmware in your radio with this repository filled in: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** or **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. Press Add, connect the
    radio and install SOFT TNC. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+   On 2026-12-29 the SQ3A page had the files to build apps for 2.2.9b, but those for 2.3.4 to 2.3.8 were missing on its server and it stops there with `404`. Only that page can
+   put it right; the radio is not changed.
 2. Open SOFT TNC on the radio. V/M turns Bluetooth on.
 3. Open the [web app](https://uv5r-tnc.ok1cdj.com/) and connect to `UV5R TNC`. No pairing. On Linux first enable
    `chrome://flags/#enable-experimental-web-platform-features` in Chrome.

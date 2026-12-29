@@ -4,7 +4,9 @@ For those who want to change the app or the page. What it is and how to install 
 
 ## Build it yourself
 
-`python3 mkapp.py` writes `build/softtnc.app.txt`, all the files as one text. Open it in the [App builder](https://uv5r.sq3a.pl/remote.html#make), build it and upload it.
+`python3 mkapp.py` writes `build/softtnc.app.txt`, all the files as one text. Open it in the App builder of your firmware,
+[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make) or [SQ3A Edition](https://uv5r.sq3a.pl/remote.html#make), build it and upload it. Connect the radio before
+building: without one the builder allows 16 KB, this app has more, and it says `the app could not be put together`.
 Raise `version` in `softtnc/manifest.json` and `APP_VERSION` in `softtnc/softtnc.c` together. The site reads two numbers only: 1.0, 1.1.
 
 ## The app
