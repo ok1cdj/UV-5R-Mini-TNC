@@ -39,6 +39,14 @@ assert.deepEqual(read(ui(message('ok1cdj-7', 'zdar', 12))).message, { to: 'OK1CD
 assert.equal(read(ui('>Žluť'.replace(/[^\x00-\x7F]/g, c => String.fromCharCode(...new TextEncoder().encode(c))))).note, 'Žluť');
 // what this page sends comes out as it went in
 for (const [lat, lon] of [[50.08354, 14.42211], [-33.9, 18.4], [0.001, -179.99], [-0.99999, 9.99999]]) near(read(ui(position({ lat, lon }, '/[', 'x'))).at, lat, lon, 1.1e-4);
+// as heard on the air, with other call signs
+r = read(ui('`(_fn"Oj/`"4T}Hi_4\r', 'OK1MOB-9', 'S32U6T'));
+assert.deepEqual([r.note, r.at.alt], ['Hi', 61]);
+assert.equal(read(ui('`(_fn"Oj/\'"4T}|\'Y%I\'R|!w7@!|3', 'OK1MOB-9', 'S32U6T')).note, '');
+assert.equal(read(ui('!4903.50N107201.75W#PHG2530iGate\r\n')).note, 'iGate');
+r = read(ui('}OK2ABC-1>APMI06,TCPIP,OK0BAF*:@291332z4903.50N/07201.75W', 'OK0BAF'));
+near(r.at, 49.05833, -72.02917);
+assert.deepEqual([r.name, r.at.sym], ['OK2ABC-1', null]);
 // nonsense: no place, and never an exception
 for (const s of ['!', '!9903.50N/07201.75W-', '!4903.50N/19901.75W-', '=/', ';short', ')x', '`', "'abc", '}', '}x>y', ':', '/092345z', '@', 'T#1', '\x1C\x1C'])
   assert.equal(read(ui(s))?.at ?? null, null, s);
@@ -70,5 +78,5 @@ assert.equal(new Stations(s.save(), 2000 + 24 * 3600e3).list().length, 1);
 for (const bad of ['', 'x', '{}', '[1,null,{}]', undefined]) assert.equal(new Stations(bad).list().length, 0);
 for (let i = 0; i < 300; i++) s.hear(ui('>x', `OK${i}A`), '', 8000 + i);
 assert.ok(s.list().length === 200 && s.list()[0].name === 'OK299A');
-assert.deepEqual([sign('/>'), sign('3#'), sign(null)], ['🚗', '📡', '📻']);
+assert.deepEqual([sign('/>'), sign('3#'), sign(null), sign('/K'), sign('\\K'), sign('YY')], ['🚗', '📡', '📻', '🏫', '📻', '📍']);
 console.log('PASS');

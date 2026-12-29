@@ -4,20 +4,21 @@ import { text } from './packet.js';
 
 const raw = b => Array.from(b, c => String.fromCharCode(c)).join('');      // a character a byte: Mic-E has unprintable ones
 const clean = s => text(Uint8Array.from(s, c => c.charCodeAt(0))).trim();
+const words = s => clean(s.replace(/\|[\x21-\x7B]{4,14}\|/, '').replace(/![\x21-\x7B][\x20-\x7B]{2}!/, ''));     // without telemetry and the finer digits
 const ok = p => p && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? p : null;
 const b91 = s => [...s].reduce((n, c) => n * 91 + c.charCodeAt(0) - 33, 0);
 const KNOT = 1.852, FOOT = .3048;
 
 // The position at the start of s: { lat, lon, sym, note, course, speed (km/h), alt (m) }, or null
 function place(s) {
-  let m = /^(\d\d)([0-7 ][\d ])\.([\d ]{2})([NSns])([\x21-\x7E])([01]\d\d)([0-7 ][\d ])\.([\d ]{2})([EWew])([\x21-\x7E])/.exec(s);
+  let m = /^(\d\d)([0-7 ][\d ])\.([\d ]{2})([NSns])([\x21-\x7E])([01]\d\d)([0-7 ][\d ])\.([\d ]{2})([EWew])([\x21-\x7E]|$)/.exec(s);
   if (m) {                                       // blanks: digits left out on purpose. The middle of what they may be
     const part = (d, a, h) => {
       const t = `${a}.${h}`, i = ['  .  ', ' .  ', '.  ', ' '].findIndex(x => t.endsWith(x));
       return +d + (+t.replace(/ /g, '0') + (i < 0 ? 0 : [60, 10, 1, .1][i] / 2)) / 60;
     };
     const lat = part(m[1], m[2], m[3]) * (/s/i.test(m[4]) ? -1 : 1), lon = part(m[6], m[7], m[8]) * (/w/i.test(m[9]) ? -1 : 1);
-    return more({ lat, lon, sym: m[5] + m[10] }, s.slice(m[0].length));
+    return more({ lat, lon, sym: m[10] ? m[5] + m[10] : null }, s.slice(m[0].length));
   }
   m = /^([/\\A-Za-j])([\x21-\x7B]{4})([\x21-\x7B]{4})([\x21-\x7E])([\x20-\x7B])([\x21-\x7B ])([\x21-\x7E ])/.exec(s);
   if (!m) return null;
@@ -31,13 +32,13 @@ function place(s) {
 }
 
 function more(p, s) {                            // course and speed, height, the rest is the comment
-  const m = p.sym[1] !== '_' && /^(\d{3})\/(\d{3})/.exec(s);
+  const m = p.sym?.[1] !== '_' && /^(\d{3})\/(\d{3})/.exec(s);
   if (m) {
     if (+m[1] <= 360 && +m[1]) { p.course = +m[1]; p.speed = Math.round(+m[2] * KNOT); }
     s = s.slice(7);
   }
   s = s.replace(/\/A=(-?\d{5,6})/, (_, a) => { p.alt = Math.round(+a * FOOT); return ''; });
-  p.note = clean(s);
+  p.note = words(s.replace(/^PHG\d{4}\/?/, ''));
   return ok(p);
 }
 
@@ -63,7 +64,7 @@ function mice(to, s) {
   if (kind === '`' || kind === "'") t = t.slice(0, -2);
   else if (kind) t = t.replace(/[=^&]$/, '');
   t = t.replace(/^([\x21-\x7B]{3})\}/, (_, x) => { p.alt = b91(x) - 10000; return ''; });
-  p.note = clean(t);
+  p.note = words(t);
   return ok(p);
 }
 
@@ -72,7 +73,7 @@ const TIME = /^\d{6}[zh/]/;
 // p: a frame from packet.js parse(). -> { from, path, name, kind: 'station' | 'object', gone, at: a place or null, note, message }, or null
 export function read(p) {
   if (!p || p.type !== 'UI' || !p.info?.length || p.pid !== 0xF0) return null;
-  return body(p.from, p.to, p.path, raw(p.info), 0);
+  return body(p.from, p.to, p.path, raw(p.info).replace(/[\r\n]+$/, ''), 0);
 }
 
 function body(from, to, path, s, deep) {
@@ -157,5 +158,5 @@ export class Stations {
 }
 
 const SIGNS = { '/!': '🚓', '/#': '📡', '/&': '🌐', '/-': '🏠', '/>': '🚗', '/<': '🏍️', '/;': '⛺', '/[': '🚶', '/_': '🌦️', '/a': '🚑', '/b': '🚲', '/f': '🚒', '/j': '🚙', '/k': '🚚', '/u': '🚛', '/v': '🚐',
-  '/s': '🚤', '/Y': '⛵', '/O': '🎈', '/^': '✈️', '/\'': '🛩️', '/X': '🚁', '/=': '🚆', '/U': '🚌', '/R': '🚐', '/y': '🏠', '/r': '📡', '/n': '📡', '/`': '📡', '/I': '🌐', '/h': '🏥', '/K': '🏫', '/P': '🚓', '/S': '🚀', '\\_': '🌦️', '\\-': '🏠', '\\>': '🚗', '\\k': '🚙', '\\n': '⚠️', '\\!': '🚨' };
-export const sign = sym => !sym ? '📻' : SIGNS[sym] ?? SIGNS['/' + sym[1]] ?? '📍';
+  '/s': '🚤', '/Y': '⛵', '/O': '🎈', '/^': '✈️', '/\'': '🛩️', '/X': '🚁', '/=': '🚆', '/U': '🚌', '/R': '🚐', '/y': '🏠', '/r': '📡', '/n': '📡', '/`': '📡', '/I': '🌐', '/h': '🏥', '/K': '🏫', '/P': '🚓', '/S': '🚀', '\\#': '📡', '\\&': '🌐', '\\K': '📻', '\\s': '🚤', '\\u': '🚛', '\\v': '🚐', '\\^': '✈️', '\\_': '🌦️', '\\-': '🏠', '\\>': '🚗', '\\k': '🚙', '\\n': '⚠️', '\\!': '🚨' };
+export const sign = sym => !sym ? '📻' : SIGNS[sym] ?? (sym[0] === '/' ? null : SIGNS['\\' + sym[1]]) ?? '📍';
