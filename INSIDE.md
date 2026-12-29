@@ -60,9 +60,9 @@ Port 0: data, TXDELAY, P and SLOTTIME. SetHardware (6) has three of its own, on 
 | `D`, `d` | starts and ends a line of diagnostics, each 0.5 s on the cable and 2 s over Bluetooth |
 | `I240 6` | asks for a connection interval in ms, and events that may be skipped |
 
-The line is `D` and 19 numbers: ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
+The line is `D` and 21 numbers: ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
 blocks lost to battery readings, interval (ms), events skipped, frames without room, sources on channel 15, swing of the sound, samples filled in, samples filled in by the
-system, the latest a bit was keyed (0.01 ms), frames transmitted.
+system, the latest a bit was keyed (0.01 ms), frames transmitted, repeated samples made a line, and BLUETOOTH in the menu (1 on, 2 its link left on).
 
 ## The page
 
