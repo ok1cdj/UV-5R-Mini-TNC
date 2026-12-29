@@ -155,6 +155,11 @@ bool BT_Raw(bool on)                 /* its start may turn channel 15's other so
 	return true;
 }
 bool BT_LePoll(BT_LeReport_t *o) { (void)o; return false; }
+uint8_t gMonBt;                      /* BLUETOOTH in the radio's menu */
+static bool sys_link, sys_phone;     /* the system's serial link, and somebody on it */
+static unsigned link_ends;
+bool BT_IsConnected(void) { return sys_phone; }
+void BT_Init(BT_ReceiveHandler_t h) { CHECK(!h && !s_m, "ended before the app's memory is taken"); sys_link = false; link_ends++; }
 void SYSTEM_DelayMs(uint32_t ms) { (void)ms; }
 static void event(const uint8_t *p, unsigned n) { if (gBtRaw.evt) gBtRaw.evt(p, (uint16_t)n); }
 static void disconnected(void)
@@ -381,6 +386,8 @@ uint32_t SYSTEM_TicksPerSec(void) { return WIRE_RATE; }
 uint32_t SYSTEM_Ms(void) { return (uint32_t)((uint64_t)clock_n * 1000u / WIRE_RATE); }
 
 static uint32_t pause_n;             /* samples of a battery reading still to come */
+static bool catches;                 /* 1.0.28: the last sample again for the missing ones, put in with the next */
+static uint32_t owed;
 
 static void sampled(int16_t x)       /* one conversion: put() of driver/wire.c */
 {
@@ -428,8 +435,14 @@ static void wire(double x)
 				pause_n = 0;
 				wire_filled++;
 			}
-	} else if (!miss_every || (clock_n - 1u) % miss_every >= miss_run)
+	} else if (!miss_every || (clock_n - 1u) % miss_every >= miss_run) {
+		for (; owed; owed--) {
+			wire_filled++;
+			sampled(last);
+		}
 		sampled(last = (int16_t)((r - 512) * 16));
+	} else
+		owed += catches;
 	if (con_ms && clock_n % (con_ms * (WIRE_RATE / 1000u)) == 0)
 		con_event(2);
 	if (++since_tick == WIRE_RATE / 100u) {
@@ -1201,6 +1214,32 @@ int main(int argc, char **argv)
 			miss_every = miss_run = 0;
 		}
 
+		/* 0.93: the system repeats the last sample for the missing ones, the app makes a line of them; an older one leaves them out and
+		 * the app fills them in. With the repeated ones left as they came 80 to 86 of these 200 were heard */
+		if (!s_wire) {
+			unsigned got[2];
+			for (unsigned b = 0; b < 2; b++) {
+				uint32_t f0;
+				srand(93);
+				catches = !b;
+				miss_every = WIRE_RATE / 10u + 7u;
+				miss_run = 13;
+				APP_USER.key(KEY_STAR);
+				f0 = s_frames;
+				for (unsigned i = 0; i < 200; i++) {
+					play(frame, len, 30, 4);
+					noise_ms(137);
+				}
+				got[b] = s_frames - f0;
+				CHECK(miss_rate() >= 100u && miss_rate() <= 160u, "%u a second made a line", (unsigned)miss_rate());
+				miss_every = miss_run = 0;
+				noise_ms(50);
+				catches = false;
+			}
+			printf("13 samples gone each 100 ms: repeated by the system %u of 200 heard, left out %u\n", got[0], got[1]);
+			CHECK(got[0] >= 115u && got[1] >= 95u, "%u and %u of 200", got[0], got[1]);
+		}
+
 		/* 0.74: the battery read meanwhile, for less and for more than GAP_MAX: what the system puts in is not filled in again */
 		for (unsigned hold = 40; hold <= 640 && !s_wire; hold *= 4) {
 			uint32_t f0;
@@ -1242,18 +1281,18 @@ int main(int argc, char **argv)
 		noise_ms(6500);
 		CHECK(!cable_n && phone_n > 100u, "diagnostics to the phone alone");
 		{
-			unsigned lines = 0, v[19], got = 0;
+			unsigned lines = 0, v[21], got = 0;
 			for (uint32_t i = 0; i + 3u < phone_n; i++)
 				if (phone[i] == FEND && phone[i + 1u] == K_HARD) {
 					char *t = (char *)phone + i + 3u, *end;
-					for (got = 0; got < 19u; got++, t = end) {
+					for (got = 0; got < 21u; got++, t = end) {
 						v[got] = (unsigned)strtoul(t, &end, 10);
 						if (end == t)
 							break;
 					}
 					lines++;
 				}
-			CHECK(lines == 3 && got == 19 && v[10] == 510 && v[11] == 2 && !v[12] && !v[13] && v[14] > 50u, "%u lines of %u numbers", lines, got);
+			CHECK(lines == 3 && got == 21 && v[10] == 510 && v[11] == 2 && !v[12] && !v[13] && v[14] > 50u, "%u lines of %u numbers", lines, got);
 		}
 		phone_kiss("d");
 		noise_ms(500);
@@ -1397,6 +1436,26 @@ int main(int argc, char **argv)
 		APP_USER.key(KEY_VM);
 		noise_ms(300);
 		con_ms = 0;
+
+		/* 0.93: BLUETOOTH on in the menu: the system's link ended at the start, but not under somebody's hands */
+		APP_USER.leave();
+		CHECK(!link_ends, "nothing to end with the menu's Bluetooth off");
+		gMonBt = 1;
+		sys_link = true;
+		APP_USER.enter();
+		CHECK(!sys_link && link_ends == 1 && !s_remote && !s_why, "the system's link ended");
+		noise_ms(300);
+		APP_USER.leave();
+		sys_link = sys_phone = true;
+		APP_USER.enter();
+		CHECK(sys_link && link_ends == 1 && s_remote && !s_why, "the remote control kept");
+		noise_ms(9000);
+		APP_USER.leave();
+		sys_phone = false;
+		gMonBt = 0;
+		APP_USER.enter();
+		CHECK(!s_remote && link_ends == 1, "off again");
+		noise_ms(300);
 	}
 
 	/* a recording, if given */

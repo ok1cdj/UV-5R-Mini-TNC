@@ -38,15 +38,16 @@ Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25
 | Signál z IC-705 do umělé zátěže | Přijato |
 | --- | --- |
 | SOFT TNC 0.8, připojené Bluetooth | 57 z 64 |
-| SOFT TNC 0.92 na Open UV-5R Mini 1.0.28, připojené Bluetooth, v menu rádia *BLUETOOTH* vypnuté | 55 z 64 |
-| Totéž s *BLUETOOTH* v menu zapnutým | 39 z 64 |
+| SOFT TNC 0.93 na Open UV-5R Mini 1.0.28, připojené Bluetooth, v menu rádia *BLUETOOTH* zapnuté | 61 z 64 |
+| SOFT TNC 0.92, totéž | 39 z 64 |
+| SOFT TNC 0.92, v menu *BLUETOOTH* vypnuté | 55 z 64 |
 | TNC BLE 0.6 (modem v čipu) | 0 z 5 |
 | Appka APRS v SQ3A 2.2.9b (modem v čipu) | 0 z 10 |
 
 Těch 64 paketů napodobuje osm druhů stanic: čisté, zašuměné, tiché, dlouhé, s hodinami o 1,5 % vedle a další. Druhé dvě appky dostaly 25. 12. 2026 obyčejné pakety.
 Jiní s nimi mají výsledky lepší: autor TNC BLE uvádí [asi 6 z 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
-**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a s Open UV-5R Mini 1.0.28, a se silným signálem z IC-705. Na 1.0.28 jen příjem.
+**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a s Open UV-5R Mini 1.0.28, a se silným signálem z IC-705. Na 1.0.28 jen příjem. Verze 0.93 je zatím vyzkoušená jen na 1.0.28.
 Nevyzkoušené je rádio NRF a běžný provoz z antény. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
 
 S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
@@ -54,11 +55,13 @@ S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajt�
 ## Použití
 
 1. Otevřete stránku Apps firmwaru, který máte v rádiu, s předvyplněným repozitářem: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** nebo **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. Stiskněte Add, připojte
-   rádio a nainstalujte SOFT TNC. Ručně totéž: vložte `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+   rádio a nainstalujte SOFT TNC. Na stránce Open UV-5R Mini ji vyhledejte, je i v jejím katalogu. Když tam je ještě 0.92, klepněte na řádek (ne na Install) a pro 0.93 vyberte v *Source*
+   `ok1cdj/UV-5R-Mini-TNC`. Ručně totéž: vložte `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
    29. 12. 2026 měla stránka SQ3A soubory pro překlad appek pro 2.2.9b, ale pro 2.3.4 až 2.3.8 na serveru chyběly a instalace končí chybou `404`. Opravit to jde jen na té stránce,
    v rádiu se nic nezmění.
-2. V menu rádia vypněte *BLUETOOTH*. Když je zapnuté, firmware vedle appky každých 100 ms nabízí i vlastní spojení a pokaždé se ztratí kousek přijatého zvuku.
-   Pak otevřete SOFT TNC. Klávesa V/M zapne Bluetooth samotné appky.
+2. Otevřete v rádiu SOFT TNC. Od verze 0.93 je v menu rádia pod *BLUETOOTH*, ne pod *APPS*. Klávesa V/M zapne Bluetooth appky.
+   *BLUETOOTH* v menu může zůstat zapnuté: 0.93 po dobu svého běhu vypne vlastní spojení firmwaru, kvůli kterému 0.92 ztrácela hodně paketů. Když dole svítí `MENU: BLUETOOTH OFF`,
+   byl na to spojení někdo připojený a appka ho nechala být: odpojte se a otevřete ji znovu. S verzí 0.92 *BLUETOOTH* v menu vypněte.
 3. Otevřete [webovou appku](https://uv5r-tnc.ok1cdj.com/) a připojte se k `UV5R TNC`. Nic se nepáruje. V Chromu na Linuxu nejdřív zapněte
    `chrome://flags/#enable-experimental-web-platform-features`.
 

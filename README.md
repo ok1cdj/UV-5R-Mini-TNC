@@ -39,8 +39,9 @@ Other apps receive with the FSK modem inside the radio chip, which was not made 
 | Signal from an IC-705 into a dummy load | Received |
 | --- | --- |
 | SOFT TNC 0.8, Bluetooth connected | 57 of 64 |
-| SOFT TNC 0.92 on Open UV-5R Mini 1.0.28, Bluetooth connected, *BLUETOOTH* in the radio's menu off | 55 of 64 |
-| The same with *BLUETOOTH* in the menu on | 39 of 64 |
+| SOFT TNC 0.93 on Open UV-5R Mini 1.0.28, Bluetooth connected, *BLUETOOTH* in the radio's menu on | 61 of 64 |
+| SOFT TNC 0.92, the same | 39 of 64 |
+| SOFT TNC 0.92, *BLUETOOTH* in the menu off | 55 of 64 |
 | TNC BLE 0.6 (the chip's modem) | 0 of 5 |
 | The APRS app of SQ3A 2.2.9b (the chip's modem) | 0 of 10 |
 
@@ -48,18 +49,20 @@ The 64 packets imitate eight kinds of station: clean, noisy, quiet, long, with a
 2026-12-25. Others report better results with them: the author of TNC BLE [about 6 of 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
 **This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and with Open UV-5R Mini 1.0.28, and a strong signal from an IC-705. On 1.0.28 only receiving
-was tried. Not tried: an NRF radio and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+was tried. 0.93 was tried on 1.0.28 only. Not tried: an NRF radio and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
 ## Use
 
 1. Open the Apps page of the firmware in your radio with this repository filled in: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** or **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. Press Add, connect the
-   radio and install SOFT TNC. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+   radio and install SOFT TNC. On the Open UV-5R Mini page search for it: its own catalogue has SOFT TNC too. If that is still 0.92, tap the row (not Install) and pick
+   `ok1cdj/UV-5R-Mini-TNC` under *Source* for 0.93. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
    On 2026-12-29 the SQ3A page had the files to build apps for 2.2.9b, but those for 2.3.4 to 2.3.8 were missing on its server and it stops there with `404`. Only that page can
    put it right; the radio is not changed.
-2. In the radio's menu turn *BLUETOOTH* off. With it on the firmware advertises its own link every 100 ms beside the app's, and each time a bit of the received sound is lost.
-   Then open SOFT TNC. V/M turns the app's own Bluetooth on.
+2. Open SOFT TNC on the radio. From 0.93 it is under *BLUETOOTH* in the radio's menu, not under *APPS*. V/M turns the app's Bluetooth on.
+   *BLUETOOTH* in the menu may stay on: 0.93 ends the firmware's own link while it is open, which cost 0.92 many packets. If the row at the bottom says `MENU: BLUETOOTH OFF`,
+   somebody was connected to that link and it was left alone: disconnect and open the app again. With 0.92 turn *BLUETOOTH* off in the menu.
 3. Open the [web app](https://uv5r-tnc.ok1cdj.com/) and connect to `UV5R TNC`. No pairing. On Linux first enable
    `chrome://flags/#enable-experimental-web-platform-features` in Chrome.
 

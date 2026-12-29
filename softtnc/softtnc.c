@@ -44,6 +44,7 @@
 #include "platform/jl_sdk/bt_le.h"
 #include "platform/jl_sdk/fmrx.h"
 #include "softtnc_ble.h"
+extern uint8_t gMonBt;               // BLUETOOTH in the radio's menu, not 0: on (app/monitor.h has it for the system only)
 
 #define AX25_BuildUi  tnc_ax25_build_ui
 #define AX25_ParseCall tnc_ax25_parse_call
@@ -57,7 +58,8 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #include "radio/afsk.c"
 #undef AX25_RxBit
 
-#define APP_VERSION "0.92"
+#define APP_VERSION "0.93"
+#define APP_BT 1                     // under BLUETOOTH in the menu; the system leaves its own link alone while the app is open (enter)
 #define APP_NEEDS "BT_Raw"           // the rest of what the site shows is in manifest.json
 
 #define APRS_FREQ 14480000u           // 10 Hz units
@@ -175,6 +177,7 @@ static const StorageFeature_t *s_st;
 static const InputFeature_t *s_in;   // # claimed through it: on 2.2.9 the system takes # for its shortcuts otherwise
 static uint32_t s_freq;              // 10 Hz units, what it listens on
 static Keep_t   s_keep;
+static bool     s_remote;            // the remote control was connected over Bluetooth when the app was opened
 static bool     s_dirty;             // s_keep changed and not saved yet (a save is refused within 5 s of the last)
 static char     s_entry[7];          // digits typed so far
 static uint8_t  s_entry_n;
@@ -1093,6 +1096,7 @@ static uint32_t s_dac_w;                 // where the next sample goes
 static int16_t  s_dac_last;
 #define KEPT      (s_wire ? 0 : (int32_t)WIRE_BLOCK)   // the block the DAC input keeps back is not missing
 #define GAP_MIN   3u                     // samples a block may be late without any missing
+#define FLAT_MAX  48u                    // 2 ms: samples in a row the same, a line as far as this
 #define GAP_MAX   240u                   // 10 ms: more is a stop, left to wire_restart and the overrun
 static uint16_t s_dac_t;                 // DAC_CLOCK at the last block
 static uint32_t s_dac_frac, s_dac_khz;   // the clock's remainder, its counts a ms
@@ -1100,6 +1104,9 @@ static int32_t  s_dac_lag, s_dac_was_lag;   // samples the clock is ahead, now a
 static int16_t  s_dac_blk[WIRE_BLOCK], s_dac_out;   // that block; the last sample put into the ring
 static bool     s_dac_kept;
 static volatile uint32_t s_dac_fill;     // samples put in for missing ones
+static uint32_t s_dac_held;              // samples the system had put in itself (1.0.28), made a line
+static int16_t  s_flat_v;                // the last sample taken, and how often it has come again since (held back)
+static uint32_t s_flat_n;
 static volatile uint32_t s_dac_turns;    // times the battery reading had turned the converter back to PC6
 static uint32_t s_dac_was[4];            // the mux and the other sources as they were
 static uint8_t  s_dac_p33;
@@ -1270,7 +1277,7 @@ static void stats_clear(void)
 	s_def_n = 0;
 	s_def_ok = false;
 	s_jump = s_win = s_clean = 0;
-	s_dac_turns = s_dac_fill = 0;
+	s_dac_turns = s_dac_fill = s_dac_held = 0;
 	s_since = s_stat = SYSTEM_Ms();
 }
 
@@ -1293,6 +1300,7 @@ static void input_start(void)        // s_why says what is wrong; A/B can still 
 	s_pp = s_count = s_pk = 0;
 	stats_clear();
 	s_def = -KEPT;
+	s_flat_n = 0;
 }
 
 static void input_toggle(void)       // A/B: the DAC's output or the wire
@@ -1349,6 +1357,11 @@ static void enter(void)
 	s_io = io && io->size >= io_need ? io : 0;
 	s_se = se && se->size >= se_need && se->claim() ? se : 0;
 	s_in = in && in->size >= sizeof(InputFeature_t) && in->claim(INPUT_BIT(KEY_HASH)) ? in : 0;
+	// BLUETOOTH on in the radio's menu: the system's serial link costs 110 samples a second on 1.0.28, also beside ours to a phone
+	// (7 without it; measured). It comes back by itself after leave. Before malloc: a heap of Bluetooth's goes with it.
+	if (gMonBt && !BT_IsConnected())     // somebody controls the radio over it: left on, and said on the last row
+		BT_Init(0);
+	s_remote = gMonBt && BT_IsConnected();
 	s_m = (Mem_t *)malloc(sizeof *s_m);
 	if (!s_m) {
 		s_why = "NO MEMORY";
@@ -1501,6 +1514,34 @@ static void wire_restart(void)
 	s_redraw = true;
 }
 
+static void sample(int16_t x)        // one sample to the demodulators
+{
+	unsigned n = tw_dual_feed(&s_m->dual, x);
+
+	if (n)
+		heard(s_m->dual.last, n, false);
+}
+
+// Since 1.0.28 the system notices a late interrupt itself and repeats the last sample for the missing ones. The step at the end of such
+// a flat piece disturbs the demodulators more than a line does. Here and not in the interrupt: there the same work made it late, and 90
+// to 130 samples a second were lost by it (0.93's first try, measured).
+static void smooth(int16_t x)
+{
+	int32_t a = s_flat_v, n = (int32_t)s_flat_n;
+
+	if (x == s_flat_v && s_flat_n < FLAT_MAX) {
+		s_flat_n++;
+		return;
+	}
+	for (int32_t k = 1; k <= n; k++)     // longer ones are battery readings, or silence
+		sample((int16_t)(n >= (int32_t)GAP_MIN && s_flat_n < FLAT_MAX ? a + (x - a) * k / (n + 1) : a));
+	if (s_flat_n >= GAP_MIN && s_flat_n < FLAT_MAX)
+		s_dac_held += s_flat_n;
+	s_flat_v = x;
+	s_flat_n = 0;
+	sample(x);
+}
+
 // every slot the wire filled since the last tick: read, marked EMPTY, demodulated; at most one ring's worth
 static void drain(void)
 {
@@ -1546,7 +1587,6 @@ static void drain(void)
 	}
 	for (k = 0; k < RING && r[s_rd] != EMPTY; k++) {
 		int16_t x = r[s_rd];
-		unsigned n;
 
 		r[s_rd] = EMPTY;
 		if (++s_rd == RING)
@@ -1575,9 +1615,10 @@ static void drain(void)
 			}
 			continue;
 		}
-		n = tw_dual_feed(&s_m->dual, x);
-		if (n)
-			heard(s_m->dual.last, n, false);
+		if (s_wire)
+			sample(x);
+		else
+			smooth(x);
 	}
 	if (!s_rec && s_fix) {
 		unsigned n = fix_run(&s_m->dual, s_m->fixed);
@@ -1659,7 +1700,7 @@ static uint32_t miss_rate(void)      // samples missing a second since the count
 {
 	uint32_t ms = SYSTEM_Ms() - s_since;
 
-	return ms ? (uint32_t)((uint64_t)(s_miss + s_dac_fill) * 1000u / ms) : 0;
+	return ms ? (uint32_t)((uint64_t)(s_miss + s_dac_fill + s_dac_held) * 1000u / ms) : 0;
 }
 
 // For tools/tnc_test.py: numbers after a D, as a SetHardware frame, which other programs pass over. ms since the start, the
@@ -1668,12 +1709,14 @@ static uint32_t miss_rate(void)      // samples missing a second since the count
 // blocks the battery reading took from the DAC's audio; the phone's link: interval (ms, 0: none), events skipped, frames without room;
 // which of the DAC input's sources are on again (dac_sources, should be 0) the audio's swing (as on row 2), and
 // samples put in for missing ones (dac_tap), and by the system for battery readings;
-// the most a bit was keyed late (0.01 ms), frames sent.
+// the most a bit was keyed late (0.01 ms), frames sent; samples the system had repeated, made a line; whether the system's Bluetooth
+// is on in its menu (1) and its serial link left on for the remote control (2).
 static void diag(void)
 {
 	uint32_t v[] = { SYSTEM_Ms() - s_open, s_dg_gap, s_dg_own, s_dg_ovr, s_dg_rst, s_miss,
 	                 (uint32_t)(s_m->dual.d[0].ax.bad_fcs + s_m->dual.d[1].ax.bad_fcs), s_frames, s_fixed, s_dac_turns,
-	                 BLE_Interval(), BLE_Latency(), BLE_Dropped(), dac_sources(), s_pp, s_dac_fill, WIRE_Filled(), s_late, s_txn };
+	                 BLE_Interval(), BLE_Latency(), BLE_Dropped(), dac_sources(), s_pp, s_dac_fill, WIRE_Filled(), s_late, s_txn,
+	                 s_dac_held, (gMonBt ? 1u : 0u) | (s_remote ? 2u : 0u) };
 	char b[1u + 12u * sizeof v / sizeof v[0]], *o = Put(b, "D");
 
 	for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++)
@@ -1769,7 +1812,10 @@ static AppsResult_t tick_run(bool full)
 	o = s_rst ? PutInt(Put(o, " T"), (int)cap(s_rst_s, 999u)) : PutInt(Put(o, " J"), (int)cap(s_jump, 99u));
 	o = PutInt(Put(o, " Z"), (int)(s_win ? cap(s_clean * 100u / s_win, 99u) : 0));
 	PutInt(Put(o, " G"), (int)cap(s_gap, 999u));
-	Show(9, b, s_ovr || s_rst ? COLOR_WARN : COLOR_DIM);
+	if (s_remote && (SYSTEM_Ms() >> 12 & 1u))   // in turns with the counters
+		Show(9, "MENU: BLUETOOTH OFF", COLOR_WARN);
+	else
+		Show(9, b, s_ovr || s_rst ? COLOR_WARN : COLOR_DIM);
 	return APPS_STAY;
 }
 
