@@ -1,7 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import { DATA, HARD, ack, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
 import { Messages } from './messages.js';
-import { Stations, read, sign } from './aprs.js';
+import { Stations, read, sign, via } from './aprs.js';
 import { KEY } from './mapkey.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';
@@ -147,13 +147,14 @@ function onframe({ cmd, data }) {
   bar(data.length, false);
   if (p) {
     row('rx', head(p), p.info ? lines(p.info) : '', '', p.info ? text(p.info) : '');
+    echo(p);
     link?.receive(p);
     lamps();
     if (p.from !== $('lme').value.trim().toUpperCase()) {
       const r = msgs.hear(read(p), $('from').value);
       if (r) {
         chat();
-        if (r.what !== 'answer' && r.m.no && $('autoack').checked) confirm(r.m);
+        if (r.what !== 'answer' && r.m.no && $('autoack').checked) setTimeout(() => $('autoack').checked && confirm(r.m), ANSWER);
       }
       stations.hear(p, $('from').value);
       keep.set('stations', stations.save());
@@ -162,8 +163,23 @@ function onframe({ cmd, data }) {
   } else row('rx', t('unreadable'), Array.from(data, b => b.toString(16).padStart(2, '0')).join(' '));
 }
 
+// One's own packet given back by a digipeater: the only proof that it was heard
+let gone = [];                       // { key, at, w }: what went to the radio in the last two minutes
+const keyOf = p => `${p.from}>${p.to}:${p.info ? text(p.info) : ''}`;
+function echo(p) {
+  gone = gone.filter(x => Date.now() - x.at < 120000);
+  const x = p.type === 'UI' && gone.findLast(x => x.key === keyOf(p)), by = x && via(p.path);
+  if (!by || by === '?' || x.w.by) return;
+  x.w.by = by;
+  x.w.li.classList.add('ok');
+  label(x.w);
+  x.w.echoed?.(by);
+}
+function label(w) { w.li.querySelector('em').textContent = w.li.past.mark = [w.mark ?? '', w.by ? t('byDigi', w.by) : ''].filter(Boolean).join(', '); }
+
 function hand(f, mark) {             // a frame to the radio
   const p = parse(f), w = { li: row('tx', head(p), p.info ? lines(p.info) : '', mark, p.info ? text(p.info) : '') };
+  gone.push({ key: keyOf(p), at: Date.now(), w });
   sent++;
   bar(f.length, true);
   return w;
@@ -195,7 +211,8 @@ function ask(on) {
 
 function mark(w, k, cls) {
   clearTimeout(w.timer);
-  w.li.querySelector('em').textContent = w.li.past.mark = t(k);
+  w.mark = t(k);
+  label(w);
   w.li.classList.add(cls);
 }
 
@@ -429,15 +446,17 @@ $('forget').onclick = () => { stations.clear(); keep.set('stations', stations.sa
 setInterval(roll, 30000);
 
 // ---- messages
-async function air(f, out) {         // one frame, and out(true or false): did the radio transmit it
+async function air(f, out, echoed) {         // one frame, and out(true or false): did the radio transmit it
   const w = hand(f, 'waits');
   w.out = ok => { out(ok); chat(); };
+  w.echoed = by => { echoed?.(by); chat(); };
   expect(w, WAIT, 'notSent');
   await tnc.send(DATA, f);
   if (waiting.length) ask(true);
 }
 const carry = (m, info) => frame({ to: $('to').value, from: m.me, path: list($('path').value), info });
-const post = m => air(carry(m, message(m.who, m.text, m.no)), ok => msgs.out(m, ok));
+const post = m => air(carry(m, message(m.who, m.text, m.no)), ok => msgs.out(m, ok), by => { m.by = by; });
+const ANSWER = 5000;                 // ms: digipeaters still repeat the message, they would not hear the answer
 const confirming = new Map();        // a message comes from more digipeaters: one answer in 10 s
 
 function confirm(m) {
@@ -482,8 +501,9 @@ function chat() {
   $('talk').hidden = !talk.length;
   $('talk').replaceChildren(...talk.map(m => {
     const li = document.createElement('li'), s = document.createElement('small');
-    const says = !m.mine ? (m.acked ? t('msgWasAcked') : '') : m.state === 'sent' ? t('msgSent', m.tries) : t({ waits: 'waits', notSent: 'notSent', acked: 'msgAcked', rejected: 'msgRejected', silent: 'msgSilent' }[m.state]);
+    let says = !m.mine ? (m.acked ? t('msgWasAcked') : '') : m.state === 'sent' ? t('msgSent', m.tries) : t({ waits: 'waits', notSent: 'notSent', acked: 'msgAcked', rejected: 'msgRejected', silent: 'msgSilent' }[m.state]);
     li.className = (m.mine ? 'mine' : '') + (m.state === 'acked' ? ' ok' : ['notSent', 'rejected', 'silent'].includes(m.state) ? ' no' : '');
+    if (m.mine && m.by) says += ' · ' + t('byDigi', m.by);
     s.textContent = [new Date(m.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }), says].filter(Boolean).join(' · ');
     li.append(m.text, s);
     const button = (k, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = t(k); b.onclick = f; li.append(b); };

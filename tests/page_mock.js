@@ -106,13 +106,17 @@ if (!location.hash.includes('idle')) {
     $('text').value = 'jak se vede'; had = N(); $('send').click(); await z(6000);
     const sentNo = /\{(\d+)$/.exec($('log').querySelector('.tx p').textContent)[1];
     is('a message transmitted', N() === had + 1 && talk()[1].includes('odvysíláno 1× ze 4') && $('text').value === '', talk()[1]);
+    for (let i = 0; i < 2; i++) note(P.kiss(0, (() => { const f = P.frame({ from: 'OK1CDJ-7', to: $('to').value, path: ['OK4MD-1', 'WIDE2-1'], info: E(':OK1XYZ-9 :jak se vede{' + sentNo) }); f[20] |= 0x80; return f; })()));
+    await z(100);
+    is('repeated by a digipeater', marks()[0] === 'odvysíláno, zopakoval OK4MD-1' && talk()[1].includes('zopakoval OK4MD-1'), marks()[0] + '|' + talk()[1]);
     await z(36000);
     is('no answer: transmitted again with the same number', N() === had + 2 && $('log').querySelector('.tx p').textContent.endsWith('{' + sentNo) && talk()[1].includes('2× ze 4'), talk()[1]);
     await say2('OK1XYZ-9', ':OK1CDJ-7 :ack' + sentNo); await z(200000);
     is('delivered, not repeated any more', N() === had + 2 && talk()[1].includes('doručeno'), talk()[1]);
     allow = false; $('text').value = 'ticho'; had = N(); $('send').click(); await z(100000);
     is('key 0 not pressed: not repeated', N() === had + 1 && talk()[2].includes('nepotvrzeno'), talk()[2]);
-    allow = true; $('autoack').click(); had = N(); await say2('OK1XYZ-9', ':OK1CDJ-7 :samo{6'); await z(6000);
+    allow = true; $('autoack').click(); had = N(); await say2('OK1XYZ-9', ':OK1CDJ-7 :samo{6'); await z(3000);
+    is('not into the digipeaters', N() === had); await z(9000);
     is('acknowledged by itself when allowed, once', N() === had + 1 && $('log').querySelector('.tx p').textContent === ':OK1XYZ-9 :ack6', String(N() - had)); $('autoack').click(); pick('status');
     allow = false; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(14000);
     is('told that the radio does not transmit', screen().includes('neodvysílalo'), screen());
