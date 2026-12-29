@@ -95,7 +95,11 @@
       </div>
       <label class="wide"><span id="textname" data-t="text"></span><textarea id="text" rows="3"></textarea></label>
       <label><span data-t="myCall"></span><input id="from" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1ABC-7" required></label>
-      <label><span data-t="path"></span><input id="path" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="WIDE1-1"></label>
+      <label><span data-t="path"></span><select id="pathpick">
+        <option value="" data-t="pathNone"></option><option value="WIDE1-1" data-t="pathOne"></option><option value="WIDE1-1,WIDE2-1" data-t="pathTwo"></option>
+        <option value="WIDE2-1" data-t="pathHome"></option><option value="WIDE2-2" data-t="pathHome2"></option><option value="ARISS" data-t="pathIss"></option><option value="x" data-t="pathOwn"></option>
+      </select></label>
+      <label id="pathrow" hidden><span data-t="pathTyped"></span><input id="path" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="WIDE1-1"></label>
       <label><span data-t="to"></span><input id="to" autocomplete="off" autocapitalize="characters" spellcheck="false" value="APZUV5" required></label>
       <p class="buttons"><button class="main-button" id="send" disabled data-t="transmit"></button><button class="plain" id="four" type="button" disabled data-t="four"></button></p>
     </form>
@@ -126,6 +130,11 @@
 <footer>
   <a class="coffee" href="https://www.buymeacoffee.com/ok1cdj" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> <span data-t="coffee"></span></a>
   <p><a href="https://github.com/ok1cdj/UV-5R-Mini-TNC" target="_blank" rel="noopener" data-t="source"></a> · <a href="https://apps.ok1cdj.com" target="_blank" rel="noopener" data-t="moreApps"></a></p>
+  <p class="build" id="build"></p>
 </footer>
+<dialog id="sure" aria-labelledby="surewhat">
+  <p id="surewhat"></p>
+  <p class="buttons"><button class="plain" id="sureno" type="button" data-t="sureNo" autofocus></button><button class="main-button danger" id="sureyes" type="button" data-t="sureYes"></button></p>
+</dialog>
 </body>
 </html>

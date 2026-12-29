@@ -1,8 +1,8 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 // The page from the phone's own copy, so it opens without a network. VERSION is a hash of the files (tests/setversion.py --check checks
 // it and says the new one): a changed page is a new copy, taken whole.
-const VERSION = 'f83ac0b30fcc';
-const FILES = ['./', 'index.html', 'style.css', 'ui.js', 'packet.js', 'aprs.js', 'messages.js', 'map.js', 'mapkey.js', 'link.js', 'ble.js', 'texts.js',
+const VERSION = '616c999375dc';
+const FILES = ['./', 'index.html', 'style.css', 'ui.js', 'packet.js', 'aprs.js', 'messages.js', 'map.js', 'mapkey.js', 'link.js', 'ble.js', 'texts.js', 'build.js',
   'leaflet.js', 'leaflet.css', 'leaflet-license.txt', 'manifest.webmanifest', 'icon-32.png', 'icon-192.png', 'icon-512.png'];
 const CACHE = 'tnc-' + VERSION;
 

@@ -6,9 +6,10 @@ import { KEY } from './mapkey.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';
 import { TEXTS } from './texts.js';
+import { BUILD } from './build.js';
 
 const $ = id => document.getElementById(id);
-const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'symbol', 'lme', 'lpeer', 'lpath', 'order'];   // kept in the browser. The place is not, on purpose
+const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'symbol', 'lme', 'lpeer', 'lpath', 'order'];   // kept in the browser; the place is in 'here', with its time
 const WAIT = 25000;                  // ms for the radio to say that a packet went out
 const SENT = 18;                     // the number in the diagnostics that counts transmitted frames (from 0.8)
 const SPAN = 120000;                 // ms on the tape
@@ -96,10 +97,27 @@ function speak() {
   for (const [k, v] of Object.entries(TEXTS[lang].lamps)) $('lamp-' + k).title = v;
   say(...note);
   counts();
+  const mark = document.createElement(BUILD.hash ? 'a' : 'span');
+  mark.textContent = BUILD.hash || t('noBuild');
+  if (BUILD.hash) Object.assign(mark, { href: 'https://github.com/ok1cdj/UV-5R-Mini-TNC/commit/' + BUILD.hash, target: '_blank', rel: 'noopener' });
+  $('build').replaceChildren('build ', mark, BUILD.time ? ` · ${BUILD.time} UTC` : '');
   linkText();
   kinds();
   roll();
   chat();
+}
+
+// Before anything is deleted. The page's own window: a browser may keep confirm() quiet, and nothing could be deleted then
+function sure(k, ...a) {
+  const d = $('sure');
+  $('surewhat').textContent = t(k, ...a);
+  d.showModal();
+  return new Promise(done => {
+    const end = yes => { done(yes); d.close(); };
+    $('sureyes').onclick = () => end(true);
+    $('sureno').onclick = () => end(false);
+    d.onclose = () => done(false);     // Esc
+  });
 }
 
 function view(v) {
@@ -347,10 +365,18 @@ function kinds() {
   $('four').hidden = k === 'position' || k === 'message';     // the same place four times helps nobody, messages repeat by themselves
   $('textname').textContent = t(k === 'position' ? 'comment' : 'text');
   chat();
-  $('found').textContent = found ? t('found', found.at, found.m) : '';
+  $('found').textContent = found?.m === undefined ? '' : t('found', new Date(found.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }), found.m);
+  $('locate').textContent = t(parsePlace($('place').value) ? 'locateAgain' : 'locate');
 }
 
-// Asked for only on the button, shown before anything is transmitted, and never kept
+// Asked for only on the button and shown before anything is transmitted. Kept in this browser with the time it was found, until the field
+// is emptied: it leaves only in a packet that the user transmits
+function placed(m) {
+  const v = $('place').value.trim();
+  if (v && !parsePlace(v)) return;               // half typed
+  found = v ? { v, at: Date.now(), m } : null;
+  keep.set('here', v ? JSON.stringify(found) : '');
+}
 $('locate').onclick = () => {
   if (!navigator.geolocation) return say('noPlace', true);
   $('locate').disabled = $('here').disabled = true;
@@ -358,7 +384,7 @@ $('locate').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => {
     $('locate').disabled = $('here').disabled = false;
     $('place').value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;
-    found = { at: new Date().toLocaleTimeString('cs-CZ'), m: Math.round(p.coords.accuracy) };
+    placed(Math.round(p.coords.accuracy));
     say('');
     kinds();
     roll();
@@ -367,10 +393,10 @@ $('locate').onclick = () => {
     say(e.code === 1 ? 'placeDenied' : 'noPlace', true);
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 };
-$('place').oninput = () => { found = null; kinds(); roll(); };
+$('place').oninput = () => { found = null; placed(); kinds(); roll(); };
 
 // ---- the stations heard
-const ago = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? t('now') : m < 60 ? t('minutes', m) : t('hours', Math.floor(m / 60)); };
+const ago = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? t('now') : m < 60 ? t('minutes', m) : m < 2880 ? t('hours', Math.floor(m / 60)) : t('days', Math.floor(m / 1440)); };
 
 function about(e) {                  // a station in words: { box, button or null }
   const box = document.createElement('div'), b = document.createElement('b');
@@ -397,6 +423,7 @@ function roll() {
   const here = parsePlace($('place').value), l = stations.list($('order').value, here), had = document.activeElement?.closest('#stations') && document.activeElement.dataset.call;
   offer();
   $('nobody').hidden = l.length > 0;
+  $('here').hidden = !!here;
   $('herehint').textContent = here ? t('hereIs', $('place').value) : t('noHere');
   $('stations').replaceChildren(...l.map(e => {
     const li = document.createElement('li'), icon = document.createElement('i'), { box, button } = about(e);
@@ -442,7 +469,12 @@ function write(call) {               // only fills the form in: Transmit is the 
 
 $('order').onchange = () => { keep.set('order', $('order').value); roll(); };
 $('here').onclick = () => $('locate').click();
-$('forget').onclick = () => { stations.clear(); keep.set('stations', stations.save()); roll(); };
+$('forget').onclick = async () => {
+  if (!stations.list().length || !await sure('sureStations')) return;
+  stations.clear();
+  keep.set('stations', stations.save());
+  roll();
+};
 setInterval(roll, 30000);
 
 // ---- messages
@@ -515,7 +547,12 @@ function chat() {
   $('talk').scrollTop = $('talk').scrollHeight;
 }
 $('msgto').oninput = chat;
-$('forgettalk').onclick = () => { msgs.forget($('msgto').value); chat(); };
+$('forgettalk').onclick = async () => {
+  const who = $('msgto').value.trim().toUpperCase();
+  if (!await sure('sureTalk', who)) return;
+  msgs.forget(who);
+  chat();
+};
 $('autoack').checked = !!keep.get('autoack');
 $('autoack').onchange = () => keep.set('autoack', $('autoack').checked ? '1' : '');
 document.addEventListener('visibilitychange', chat);
@@ -574,13 +611,40 @@ $('savelog').onclick = () => {        // a line a packet, bytes that can't be se
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
-$('clear').onclick = () => { past = []; $('savelog').disabled = true; $('log').replaceChildren(); $('empty').hidden = false; heard = sent = 0; counts(); };
+$('clear').onclick = async () => {
+  if (!past.length || !await sure('sureLog')) return;
+  past = [];
+  $('savelog').disabled = true;
+  $('log').replaceChildren();
+  $('empty').hidden = false;
+  heard = sent = 0;
+  counts();
+};
 $('language').onclick = () => { lang = lang === 'cs' ? 'en' : 'cs'; keep.set('lang', lang); speak(); };
 for (const r of document.querySelectorAll('[name=kind]')) r.onchange = kinds;
 for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => view(b.dataset.view);
 
 for (const f of FIELDS) $(f).value = keep.get(f) ?? $(f).value;
+try {
+  const h = JSON.parse(keep.get('here'));
+  if (parsePlace(h.v)) { found = h; $('place').value = h.v; }
+} catch { /* nothing kept yet, or not ours */ }
 mine();
+
+// The usual paths to pick from; #path stays what is sent, seen only when it is none of them
+function paths() {
+  const v = list($('path').value).join().toUpperCase(), o = [...$('pathpick').options].find(x => x.value === v);
+  $('pathpick').value = o ? v : 'x';
+  $('pathrow').hidden = !!o;
+}
+$('pathpick').onchange = () => {
+  const v = $('pathpick').value;
+  $('pathrow').hidden = v !== 'x';
+  if (v === 'x') return $('path').focus();
+  $('path').value = v;
+  keep.set('path', v);
+};
+paths();
 for (const f of ['from', 'lme', 'to', 'msgto', 'lpeer', 'path', 'lpath']) $(f).addEventListener('change', () => {
   const v = $(f).value.trim().toUpperCase();
   if (!list(v).every(parseCall)) return;         // half a call sign is not worth keeping

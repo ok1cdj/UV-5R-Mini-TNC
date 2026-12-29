@@ -8,6 +8,11 @@ addEventListener('securitypolicyviolation', e => errs.push('CSP ' + e.violatedDi
 const [P, { Link }] = await Promise.all([import('./packet.js'), import('./link.js')]);
 localStorage.clear();
 localStorage.setItem('packet.lang', location.hash.includes('en') ? 'en' : 'cs');
+if (location.hash.includes('kept')) {      // a browser that was here before
+  const at = Date.now() - 60 * 864e5;
+  for (const [k, v] of Object.entries({ here: JSON.stringify({ v: '50.08354, 14.42211', at, m: 12 }), path: 'WIDE1-1,WIDE2-1', from: 'OK1CDJ-7',
+    stations: JSON.stringify([{ name: 'OK1OLD', from: 'OK1OLD', kind: 'station', n: 3, note: 'x', via: '', last: at, at: { lat: 49.835, lon: 14.17, sym: '/>' } }]) })) localStorage.setItem('packet.' + k, v);
+}
 const shot = location.hash.includes('shot');
 const $ = i => document.getElementById(i), z = ms => new Promise(r => setTimeout(r, ms)), E = s => new TextEncoder().encode(s);
 const rx = new EventTarget(), dev = new EventTarget(), k = new P.Kiss(), asked = [];
@@ -34,7 +39,16 @@ await import('./ui.js');
 
 const out = [], is = (what, ok, more = '') => out.push(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ': ' + more}`);
 const screen = () => $('screen').textContent, lit = id => $('lamp-' + id).hasAttribute('data-on'), marks = () => [...document.querySelectorAll('#log .tx em')].map(e => e.textContent);
-if (!location.hash.includes('idle')) {
+const end = () => { const pre = document.createElement('pre'); pre.id = 'result'; pre.textContent = out.join('\n') + '\nEND'; document.body.append(pre); };
+if (location.hash.includes('kept')) {
+  const s = $('stations').textContent;
+  is('a station 60 days old, far from the place kept', s.includes('OK1OLD') && s.includes('před 60 dny') && s.includes('33 km JZ'), s);
+  is('the place kept, asked for in one spot only', $('place').value === '50.08354, 14.42211' && $('here').hidden && $('locate').textContent === 'Zjistit znovu' && $('found').textContent.includes('±12 m') && !asks, $('found').textContent);
+  is('the path kept, as a preset', $('pathpick').value === 'WIDE1-1,WIDE2-1' && $('pathrow').hidden, $('pathpick').value);
+  is('build at the foot', /^build (nezveřejněná verze|[0-9a-f]{7,} · \d{4}-\d\d-\d\d \d\d:\d\d UTC)$/.test($('build').textContent), $('build').textContent);
+  is('no errors', !errs.length, errs.join('; '));
+  end();
+} else if (!location.hash.includes('idle')) {
   $('connect').click();
   await z(3000);
   if (shot) {
@@ -49,6 +63,7 @@ if (!location.hash.includes('idle')) {
     hear('OK2ABC-7', 'APRS', ['WIDE1-1'], '>QRV 145.500'); await z(400);
     const v = location.hash.match(/view-(\w+)/); if (v) $('tab-' + v[1]).click();
     if (location.hash.includes('map')) { hear('OK1MOB-9', 'APRS', ['WIDE1-1'], '!4958.10N/01404.20E>088/036/A=001234Mobil'); $('mapgo').click(); await z(1500); [...document.querySelectorAll('#map .mark')].at(-1).click(); await z(1500); }
+    if (location.hash.includes('sure')) $('forget').click();
     if (location.hash.includes('talk')) { hear('OK1XYZ-9', 'APRS', [], ':OK1CDJ-7 :Ahoj, slyšíš mě?{5'); await z(300); pick('message'); $('msgto').value = 'OK1XYZ-9'; $('text').value = 'Ano, výborně'; $('send').click(); await z(5000); }
     if (location.hash.includes('pos')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; pick('position'); $('text').value = 'Zkouška z UV-5R Mini'; $('locate').click(); await z(500); }
   } else {
@@ -94,7 +109,11 @@ if (!location.hash.includes('idle')) {
     is('position shown, not sent yet', $('place').value === '50.08354, 14.42211' && $('found').textContent.includes('±12 m') && marks().length === 5, $('place').value);
     $('send').click(); await z(7000);
     is('position transmitted', marks().length === 6 && marks()[0] === 'odvysíláno' && $('log').firstChild.textContent.includes('!5005.01N/01425.33E['), $('log').firstChild.textContent);
-    is('position not kept', !Object.values(localStorage).some(x => x.includes('50.08')));
+    is('position kept for the next time', JSON.parse(kept('here')).v === '50.08354, 14.42211' && $('here').hidden, kept('here'));
+    $('place').value = ''; $('place').oninput(); is('an emptied field forgets it', !kept('here') && !$('here').hidden, kept('here'));
+    const way = v => { $('pathpick').value = v; $('pathpick').onchange(); };
+    way('WIDE1-1'); is('a path from the presets', $('path').value === 'WIDE1-1' && kept('path') === 'WIDE1-1' && $('pathrow').hidden, $('path').value);
+    way('x'); is('or typed', !$('pathrow').hidden); way('');
     const talk = () => [...document.querySelectorAll('#talk li')].map(x => x.textContent), N = () => marks().length;
     const say2 = async (from, s) => { for (let i = 0; i < 2; i++) { hear(from, 'APRS', [], s); await z(300); } };      // twice: the made-up air loses some
     let had = N(); $('tab-term').click(); await say2('OK1XYZ-9', ':OK1CDJ-7 :<b>zdar</b>{5');
@@ -144,9 +163,13 @@ if (!location.hash.includes('idle')) {
     is('the radio gone', !lit('bt') && !lit('con') && screen().trim().endsWith('spojení je pryč.'), screen());
     is('pieces of 20 bytes', longest === 20, String(longest));
     is('no errors', !errs.length, errs.join('; '));
-    const pre = document.createElement('pre');
-    pre.id = 'result';
-    pre.textContent = out.join('\n') + '\nEND';
-    document.body.append(pre);
+    $('tab-stations').click(); $('forget').click(); await z(50);
+    is('asked before stations are deleted', $('sure').open && $('surewhat').textContent.includes('všechny stanice') && st().length > 0, $('surewhat').textContent);
+    $('sureno').click(); await z(50); is('no: they stay', !$('sure').open && st().length > 0);
+    $('forget').click(); await z(50); $('sureyes').click(); await z(50); is('yes: gone, also from the browser', !st().length && kept('stations') === '[]', st().join());
+    $('clear').click(); await z(50); $('sure').close(); await z(50); is('Esc: the traffic stays', $('log').children.length > 0);
+    $('clear').click(); await z(50); $('sureyes').click(); await z(50); is('the traffic deleted', !$('log').children.length && $('savelog').disabled);
+    is('no errors after that', !errs.length, errs.join('; '));
+    end();
   }
 }

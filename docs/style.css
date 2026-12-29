@@ -82,6 +82,7 @@ textarea { display: block; resize: vertical; font-family: var(--mono); }
 
 #form { display: grid; gap: .8rem 1rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 .kinds, .wide, .buttons, .place { grid-column: 1 / -1; }
+@media (min-width: 23rem) { #form label:has(#pathpick) { grid-column: span 2; } }
 .place:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .75rem; }
 .place label { flex: 1 1 13rem; }
 .place label:last-of-type { flex: 1 1 8rem; }
@@ -154,6 +155,11 @@ textarea { display: block; resize: vertical; font-family: var(--mono); }
 .help dt { font-weight: 700; } .help dd { margin: 0; }
 footer { padding: 1.5rem 1rem; text-align: center; }
 footer p { margin-top: 1rem; }
+.build { font-size: .85rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+dialog { max-width: min(26rem, calc(100vw - 2rem)); padding: 1.2rem; border: 0; border-radius: .6rem; background: var(--sheet); color: var(--ink); box-shadow: 0 .5rem 2rem rgb(0 0 0 / .4); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog .buttons { justify-content: flex-end; margin-top: 1.1rem; }
+.danger { background: var(--bad); }
 .coffee { display: inline-block; padding: .6rem 1.1rem; border-radius: .5rem; background: #ffdd00; color: #14202b; text-decoration: none; }
 
 @media (min-width: 62rem) {

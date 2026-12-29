@@ -131,7 +131,7 @@ export function distance(a, b) {                 // km, and the bearing from a t
   return { km: 12742 * Math.asin(Math.min(1, Math.sqrt(h))), deg: (Math.round(c / r) + 360) % 360 };
 }
 
-const MOST = 200, KEEP = 24 * 3600e3;
+const MOST = 1000, KEEP = 90 * 24 * 3600e3;
 
 export class Stations {
   constructor(saved, now = Date.now()) {

@@ -61,13 +61,17 @@ with tempfile.TemporaryDirectory() as d:
         os.makedirs(to, exist_ok=True)
         dark = '--blink-settings=preferredColorScheme=0'
         jobs = [chrome('--virtual-time-budget=62000', '--window-size=' + size, '--screenshot=' + os.path.join(to, name + '.png'), *more, tag='#' + tag)
-                for name, size, tag, more in (('page', '1280,860', 'shot', []), ('page-en', '1280,860', 'shot-en', []), ('dark', '1280,860', 'shot', [dark]), ('start', '1280,860', 'idle', []),
+                for name, size, tag, more in (('sure', '1280,1150', 'shot-view-stations-sure', []), ('page', '1280,860', 'shot', []), ('page-en', '1280,860', 'shot-en', []), ('dark', '1280,860', 'shot', [dark]), ('start', '1280,860', 'idle', []),
                                               ('narrow', '500,900', 'shot', []), ('narrow-pos', '500,1000', 'shot-view-aprs-pos', []), ('pos', '1280,860', 'shot-view-aprs-pos', []), ('stations', '1280,1150', 'shot-view-stations-map-pos', []), ('stations-dark', '1280,1150', 'shot-view-stations-map-pos', [dark]), ('narrow-map', '500,1150', 'shot-view-stations-map', []), ('narrow-stations', '500,900', 'shot-view-stations', []), ('talk', '1280,1000', 'shot-view-aprs-talk', []), ('narrow-talk', '500,1100', 'shot-view-aprs-talk', []), ('narrow-mon', '500,900', 'shot-view-mon', []), ('narrow-aprs', '500,900', 'shot-view-aprs', []), ('aprs', '1280,860', 'shot-view-aprs', []))]
         for j in jobs:
             j.communicate(timeout=100)
         sys.exit()
-    out = chrome('--virtual-time-budget=900000', '--dump-dom').communicate(timeout=200)[0]
-m = re.search(r'<pre id="result">(.*?)</pre>', out, re.S)
-r = html.unescape(m[1]) if m else 'the page never got to the end'
-print(r)
-sys.exit(not r.endswith('END') or 'FAIL' in r)
+    jobs = [chrome('--virtual-time-budget=20000', '--dump-dom', tag='#kept'), chrome('--virtual-time-budget=900000', '--dump-dom')]
+    outs = [j.communicate(timeout=200)[0] for j in jobs]
+bad = False
+for out in outs:
+    m = re.search(r'<pre id="result">(.*?)</pre>', out, re.S)
+    r = html.unescape(m[1]) if m else 'the page never got to the end'
+    print(r)
+    bad |= not r.endswith('END') or 'FAIL' in r
+sys.exit(bad)

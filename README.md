@@ -71,7 +71,8 @@ With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. 
 The radio transmits on its VFO frequency as soon as the channel is free.
 
 **Your position.** On the page's APRS tab pick Position, then *Find my position* or type it in. Nothing is sent before you press Transmit; then it is public with your
-call sign. The page does not keep it.
+call sign. The browser remembers the
+position for the next time; empty the field to forget it.
 
 **Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried.
