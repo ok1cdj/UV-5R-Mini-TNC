@@ -55,7 +55,7 @@ main { display: grid; gap: 1rem; max-width: 80rem; margin: 0 auto; padding: 0 1r
 main:not([data-view=term]) .term, main:not([data-view=aprs]) .aprs, main:not([data-view=stations]) .stations, main:not([data-view=mon]) .mon { display: none; }
 
 label > span { display: block; font-size: .9rem; color: var(--soft); }
-input:not([type=radio]), select, textarea { width: 100%; min-height: 2.75rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); }
+input:not([type=radio], [type=checkbox]), select, textarea { width: 100%; min-height: 2.75rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); }
 textarea { display: block; resize: vertical; font-family: var(--mono); }
 #lme, #lpeer, #lpath, #from, #to, #path, #msgto { font-family: var(--mono); text-transform: uppercase; }
 ::placeholder { color: var(--soft); opacity: .65; }
@@ -94,6 +94,20 @@ textarea { display: block; resize: vertical; font-family: var(--mono); }
 .kinds span { padding: .6rem 1rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); color: var(--ink); font-size: 1rem; cursor: pointer; }
 .kinds :checked + span { background: var(--key); border-color: var(--key); color: var(--on-key); font-weight: 700; }
 .kinds :focus-visible + span { outline: 3px solid #ffb52e; outline-offset: 2px; }
+.threads { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.threads:empty { display: none; }
+.threads button { min-height: 2.4rem; padding: 0 .8rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); font-family: var(--mono); }
+.threads [aria-pressed=true] { border-color: var(--key); box-shadow: inset 0 0 0 1px var(--key); font-weight: 700; }
+.unread { display: inline-block; min-width: 1.4rem; padding: 0 .3rem; border-radius: .7rem; background: var(--tx); color: var(--on-key); font: 700 .85rem/1.4rem Roboto, "Noto Sans", system-ui, sans-serif; text-align: center; }
+#talk { display: flex; flex-direction: column; gap: .4rem; max-height: 22rem; margin: 0 0 .5rem; padding: 0; overflow-y: auto; list-style: none; }
+#talk li { max-width: 85%; padding: .45rem .8rem; border-left: 5px solid var(--rx); border-radius: .4rem; background: var(--sheet); align-self: flex-start; overflow-wrap: anywhere; }
+#talk .mine { align-self: flex-end; border-color: var(--tx); }
+#talk small { display: block; font-size: .85rem; color: var(--soft); }
+#talk .ok small { color: var(--rx); } #talk .no small { color: var(--bad); }
+#talk button { min-height: 2.4rem; margin-top: .3rem; padding: 0 .8rem; }
+.check { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; }
+.check input { flex: none; width: 1.3rem; height: 1.3rem; accent-color: var(--key); }
+.check > span { font-size: 1rem; color: inherit; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .bar { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .75rem; }

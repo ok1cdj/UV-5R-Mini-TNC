@@ -37,6 +37,7 @@
 </header>
 <p class="note" id="note" role="status"></p>
 
+<datalist id="nodes"></datalist><datalist id="mates"></datalist>
 <main id="main" data-view="term">
   <section class="start" id="start">
     <h2 data-t="startTitle"></h2>
@@ -46,7 +47,7 @@
 
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-term" data-view="term" aria-controls="view-term" type="button" data-t="terminal"></button>
-    <button role="tab" id="tab-aprs" data-view="aprs" aria-controls="view-aprs" type="button">APRS</button>
+    <button role="tab" id="tab-aprs" data-view="aprs" aria-controls="view-aprs" type="button">APRS <span class="unread" id="unread" hidden></span></button>
     <button role="tab" id="tab-stations" data-view="stations" aria-controls="view-stations" type="button" data-t="stations"></button>
     <button role="tab" id="tab-mon" data-view="mon" aria-controls="view-mon" type="button" data-t="traffic"></button>
   </nav>
@@ -54,7 +55,7 @@
   <section class="term" id="view-term" role="tabpanel" aria-labelledby="tab-term">
     <form class="call" id="lform">
       <label class="up-hide"><span data-t="myCall"></span><input id="lme" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1ABC" size="9" required></label>
-      <label class="up-hide"><span data-t="station"></span><input id="lpeer" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK0NAG-1" size="9" required></label>
+      <label class="up-hide"><span data-t="station"></span><input id="lpeer" list="nodes" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK0NAG-1" size="9" required></label>
       <label class="up-hide"><span data-t="via"></span><input id="lpath" autocomplete="off" autocapitalize="characters" spellcheck="false" size="9"></label>
       <p id="lstate"></p>
       <button class="main-button" id="lgo" disabled></button>
@@ -74,7 +75,14 @@
         <label><input type="radio" name="kind" value="position"><span data-t="position"></span></label>
         <label><input type="radio" name="kind" value="raw"><span data-t="raw"></span></label>
       </fieldset>
-      <label id="msgrow" hidden><span data-t="msgTo"></span><input id="msgto" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1XYZ-9"></label>
+      <label id="msgrow" hidden><span data-t="msgTo"></span><input id="msgto" list="mates" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1XYZ-9"></label>
+      <div class="wide" id="talkbox" hidden>
+        <p class="threads" id="threads"></p>
+        <ol id="talk" role="log"></ol>
+        <p class="buttons"><button class="plain" id="forgettalk" type="button" data-t="forgetTalk"></button></p>
+        <label class="check"><input type="checkbox" id="autoack"><span data-t="autoAck"></span></label>
+        <p class="hint" data-t="msgHint"></p>
+      </div>
       <div class="place" id="posrow" hidden>
         <label><span data-t="place"></span><input id="place" autocomplete="off" spellcheck="false" placeholder="50.08354, 14.42211"></label>
         <button class="plain" id="locate" type="button" data-t="locate"></button>

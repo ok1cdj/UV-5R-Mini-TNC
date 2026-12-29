@@ -35,7 +35,7 @@ near(read(ui('OK0NAG digi !4903.50N/07201.75W#')).at, 49.05833, -72.02917);
 r = read(ui('}OK2ABC-7>APRS,TCPIP,OK0BAF*:!4903.50N/07201.75W-net', 'OK0BAF'));
 assert.deepEqual([r.name, r.by, r.note], ['OK2ABC-7', 'OK0BAF', 'net']);
 assert.equal(read(ui('>092345zNet Control')).note, 'Net Control');
-assert.deepEqual(read(ui(message('ok1cdj-7', 'zdar', 12))).message, { to: 'OK1CDJ-7', text: 'zdar', no: '12' });
+assert.deepEqual(read(ui(message('ok1cdj-7', 'zdar', 12))).message, { to: 'OK1CDJ-7', text: 'zdar', no: '12', ack: null });
 assert.equal(read(ui('>Žluť'.replace(/[^\x00-\x7F]/g, c => String.fromCharCode(...new TextEncoder().encode(c))))).note, 'Žluť');
 // what this page sends comes out as it went in
 for (const [lat, lon] of [[50.08354, 14.42211], [-33.9, 18.4], [0.001, -179.99], [-0.99999, 9.99999]]) near(read(ui(position({ lat, lon }, '/[', 'x'))).at, lat, lon, 1.1e-4);

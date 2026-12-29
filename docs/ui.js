@@ -1,6 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
-import { DATA, HARD, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
-import { Stations, sign } from './aprs.js';
+import { DATA, HARD, ack, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
+import { Messages } from './messages.js';
+import { Stations, read, sign } from './aprs.js';
 import { KEY } from './mapkey.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';
@@ -15,12 +16,13 @@ const keep = { get: k => { try { return localStorage.getItem('packet.' + k); } c
 
 let lang = keep.get('lang') ?? (/^(cs|sk)/.test(navigator.language) ? 'cs' : 'en');
 let name = null, base = null, waiting = [], heard = 0, sent = 0, msgno = Math.floor(Math.random() * 900) + 100, asking = false, found = null, link = null, decode = null, note = ['', false];
+const msgs = new Messages(keep.get('msgs'));
 const stations = new Stations(keep.get('stations'));
 let map = null, mapOn = !!keep.get('map'), mapComes = false, mapBad = false;
 let bars = [];                       // { at, ms, tx }
 const t = (k, ...a) => TEXTS[lang][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 
-const tnc = new Tnc({ onframe, ongone: () => { link?.abort('radio'); settle('lostLink'); state(null); say('gone'); } });
+const tnc = new Tnc({ onframe, ongone: () => { msgs.halt(); link?.abort('radio'); settle('lostLink'); state(null); say('gone'); } });
 
 // ---- the panel
 function say(k, bad = false, ...a) { note = [k, bad, ...a]; $('note').textContent = k ? t(k, ...a) : ''; $('note').className = bad ? 'note bad' : 'note'; }
@@ -97,12 +99,14 @@ function speak() {
   linkText();
   kinds();
   roll();
+  chat();
 }
 
 function view(v) {
   $('main').dataset.view = v;
   for (const b of document.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', b.dataset.view === v);
   mapping();
+  chat();
 }
 
 // ---- the traffic
@@ -140,6 +144,11 @@ function onframe({ cmd, data }) {
     link?.receive(p);
     lamps();
     if (p.from !== $('lme').value.trim().toUpperCase()) {
+      const r = msgs.hear(read(p), $('from').value);
+      if (r) {
+        chat();
+        if (r.what !== 'answer' && r.m.no && $('autoack').checked) confirm(r.m);
+      }
       stations.hear(p, $('from').value);
       keep.set('stations', stations.save());
       roll();
@@ -161,7 +170,11 @@ function counted(d) {
     return;
   }
   if (base !== null)
-    for (let n = d[SENT] - base; n > 0 && waiting.length; n--) mark(waiting.shift(), 'sent', 'ok');
+    for (let n = d[SENT] - base; n > 0 && waiting.length; n--) {
+      const w = waiting.shift();
+      mark(w, 'sent', 'ok');
+      w.out?.(true);
+    }
   base = d[SENT];
   if (!waiting.length) ask(false);
   lamps();
@@ -185,18 +198,35 @@ function expect(w, ms, k, then = () => {}) {   // the radio should say within ms
   w.timer = setTimeout(() => {
     waiting = waiting.filter(x => x !== w);
     mark(w, k, 'no');
+    w.out?.(false);
     if (!waiting.length) ask(false);
     lamps();
     then();
   }, ms);
 }
 
-function settle(k) { for (const w of waiting.splice(0)) mark(w, k, 'no'); }
+function settle(k) { for (const w of waiting.splice(0)) { mark(w, k, 'no'); w.out?.(k === 'oldApp'); } }
 
 class Bad extends Error {}
 const need = (ok, k) => { if (!ok) throw new Bad(k); };
 const list = v => v.split(',').map(x => x.trim()).filter(Boolean);
 const failed = e => e instanceof Bad ? say(e.message, true) : say('failed', true, e.message);
+
+// ---- call signs: one's own once for both tabs, and the stations used before are offered
+function mine() {
+  for (const [a, b] of [['from', 'lme'], ['lme', 'from']]) if (!$(a).value.trim() && parseCall($(b).value)) keep.set(a, $(a).value = $(b).value.trim().toUpperCase());
+}
+const known = k => { try { const l = JSON.parse(keep.get(k)); return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; } catch { return []; } };
+function used(k, call) {
+  call = call.trim().toUpperCase();
+  keep.set(k, JSON.stringify([call, ...known(k).filter(x => x !== call)].slice(0, 20)));
+  offer();
+}
+function offer() {
+  const fill = (id, l) => $(id).replaceChildren(...[...new Set(l)].map(c => { const o = document.createElement('option'); o.value = c; return o; }));
+  fill('nodes', known('nodes'));
+  fill('mates', [...known('mates'), ...stations.list().filter(e => e.kind === 'station' && parseCall(e.name)).map(e => e.name)]);
+}
 
 // ---- the terminal
 function put(s, cls) {
@@ -241,6 +271,7 @@ $('lform').onsubmit = e => {
     need(path.length <= 2 && path.every(parseCall), 'badVia');
     need(base !== null, 'waitState');
     for (const f of ['lme', 'lpeer', 'lpath']) keep.set(f, $(f).value);
+    used('nodes', peer);
     decode = new TextDecoder();
     let first = true;
     link = new Link({ me, peer, path, onstate: linked, ondata: b => put(shown(b)), send: f => {
@@ -288,10 +319,11 @@ function build() {
 
 function kinds() {
   const k = kind();
-  $('msgrow').hidden = k !== 'message';
+  $('msgrow').hidden = $('talkbox').hidden = k !== 'message';
   $('posrow').hidden = k !== 'position';
-  $('four').hidden = k === 'position';     // the same place four times helps nobody
+  $('four').hidden = k === 'position' || k === 'message';     // the same place four times helps nobody, messages repeat by themselves
   $('textname').textContent = t(k === 'position' ? 'comment' : 'text');
+  chat();
   $('found').textContent = found ? t('found', found.at, found.m) : '';
 }
 
@@ -340,6 +372,7 @@ function about(e) {                  // a station in words: { box, button or nul
 
 function roll() {
   const here = parsePlace($('place').value), l = stations.list($('order').value, here), had = document.activeElement?.closest('#stations') && document.activeElement.dataset.call;
+  offer();
   $('nobody').hidden = l.length > 0;
   $('herehint').textContent = here ? t('hereIs', $('place').value) : t('noHere');
   $('stations').replaceChildren(...l.map(e => {
@@ -389,8 +422,93 @@ $('here').onclick = () => $('locate').click();
 $('forget').onclick = () => { stations.clear(); keep.set('stations', stations.save()); roll(); };
 setInterval(roll, 30000);
 
+// ---- messages
+async function air(f, out) {         // one frame, and out(true or false): did the radio transmit it
+  const w = hand(f, 'waits');
+  w.out = ok => { out(ok); chat(); };
+  expect(w, WAIT, 'notSent');
+  await tnc.send(DATA, f);
+  if (waiting.length) ask(true);
+}
+const carry = (m, info) => frame({ to: $('to').value, from: m.me, path: list($('path').value), info });
+const post = m => air(carry(m, message(m.who, m.text, m.no)), ok => msgs.out(m, ok));
+const confirming = new Map();        // a message comes from more digipeaters: one answer in 10 s
+
+function confirm(m) {
+  if (!name || base === null || Date.now() - (confirming.get(m) ?? 0) < 10000) return;
+  confirming.set(m, Date.now());
+  try { air(carry(m, ack(m.who, m.no)), ok => { m.acked ||= ok; }).catch(failed); } catch (e) { failed(e); }
+}
+
+function again(m) {
+  try { need(name && base !== null, 'waitState'); msgs.resend(m); post(m).catch(failed); } catch (e) { msgs.stop(m); failed(e); }
+  chat();
+}
+
+setInterval(() => {
+  if (!name || base === null) return;
+  const l = msgs.due();
+  for (const m of l) try { post(m).catch(failed); } catch (e) { msgs.stop(m); failed(e); }
+  chat();
+}, 1000);
+
+let drawn = '';
+function chat() {
+  const who = $('msgto').value.trim().toUpperCase(), open = $('main').dataset.view === 'aprs' && kind() === 'message';
+  if (open && !document.hidden) msgs.seen(who);
+  const all = msgs.save(), now = [all, who, lang, open].join();
+  if (now === drawn) return;         // the buttons stay as they are while nothing changes
+  drawn = now;
+  keep.set('msgs', all);
+  const threads = msgs.threads(), unread = threads.reduce((n, x) => n + x.unread, 0), talk = msgs.talk(who);
+  $('unread').hidden = !unread;
+  $('unread').textContent = unread;
+  $('unread').title = t('unread', unread);
+  $('threads').replaceChildren(...threads.map(x => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = x.who + (x.unread ? ` (${x.unread})` : '');
+    b.setAttribute('aria-pressed', x.who === who);
+    b.onclick = () => { $('msgto').value = x.who; chat(); $('text').focus(); };
+    return b;
+  }));
+  $('forgettalk').hidden = !talk.length;
+  $('talk').hidden = !talk.length;
+  $('talk').replaceChildren(...talk.map(m => {
+    const li = document.createElement('li'), s = document.createElement('small');
+    const says = !m.mine ? (m.acked ? t('msgWasAcked') : '') : m.state === 'sent' ? t('msgSent', m.tries) : t({ waits: 'waits', notSent: 'notSent', acked: 'msgAcked', rejected: 'msgRejected', silent: 'msgSilent' }[m.state]);
+    li.className = (m.mine ? 'mine' : '') + (m.state === 'acked' ? ' ok' : ['notSent', 'rejected', 'silent'].includes(m.state) ? ' no' : '');
+    s.textContent = [new Date(m.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }), says].filter(Boolean).join(' · ');
+    li.append(m.text, s);
+    const button = (k, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = t(k); b.onclick = f; li.append(b); };
+    if (m.mine && m.state === 'sent') button('msgStop', () => { msgs.stop(m); chat(); });
+    if (m.mine && ['notSent', 'silent'].includes(m.state)) button('msgAgain', () => again(m));
+    if (!m.mine && m.no && !m.acked) button('msgAck', () => { if (name && base !== null) confirm(m); else say('waitState', true); });
+    return li;
+  }));
+  $('talk').scrollTop = $('talk').scrollHeight;
+}
+$('msgto').oninput = chat;
+$('forgettalk').onclick = () => { msgs.forget($('msgto').value); chat(); };
+$('autoack').checked = !!keep.get('autoack');
+$('autoack').onchange = () => keep.set('autoack', $('autoack').checked ? '1' : '');
+document.addEventListener('visibilitychange', chat);
+
 async function send(times) {
   try {
+    if (kind() === 'message') {
+      const no = msgno, v = $('text').value;
+      need(v, 'badText');
+      build();                       // checks the fields
+      need(base !== null, 'waitState');
+      for (const f of ['from', 'to', 'path', 'msgto']) keep.set(f, $(f).value);
+      used('mates', $('msgto').value);
+      const m = msgs.write($('msgto').value, $('from').value, v, no);
+      $('text').value = '';
+      say('');
+      chat();
+      return await post(m);
+    }
     const frames = Array.from({ length: times }, build);
     need(base !== null, 'waitState');
     for (const f of ['from', 'to', 'path', 'msgto', 'text', 'symbol']) keep.set(f, $(f).value);
@@ -427,6 +545,15 @@ for (const r of document.querySelectorAll('[name=kind]')) r.onchange = kinds;
 for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => view(b.dataset.view);
 
 for (const f of FIELDS) $(f).value = keep.get(f) ?? $(f).value;
+mine();
+for (const f of ['from', 'lme', 'to', 'msgto', 'lpeer', 'path', 'lpath']) $(f).addEventListener('change', () => {
+  const v = $(f).value.trim().toUpperCase();
+  if (!list(v).every(parseCall)) return;         // half a call sign is not worth keeping
+  keep.set(f, v);
+  mine();
+  chat();
+});
+$('symbol').onchange = () => keep.set('symbol', $('symbol').value);
 state(null);
 view('term');
 if (!navigator.bluetooth) note = ['noBluetooth', true];

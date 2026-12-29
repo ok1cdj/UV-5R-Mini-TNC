@@ -49,6 +49,7 @@ if (!location.hash.includes('idle')) {
     hear('OK2ABC-7', 'APRS', ['WIDE1-1'], '>QRV 145.500'); await z(400);
     const v = location.hash.match(/view-(\w+)/); if (v) $('tab-' + v[1]).click();
     if (location.hash.includes('map')) { hear('OK1MOB-9', 'APRS', ['WIDE1-1'], '!4958.10N/01404.20E>088/036/A=001234Mobil'); $('mapgo').click(); await z(1500); [...document.querySelectorAll('#map .mark')].at(-1).click(); await z(1500); }
+    if (location.hash.includes('talk')) { hear('OK1XYZ-9', 'APRS', [], ':OK1CDJ-7 :Ahoj, slyšíš mě?{5'); await z(300); pick('message'); $('msgto').value = 'OK1XYZ-9'; $('text').value = 'Ano, výborně'; $('send').click(); await z(5000); }
     if (location.hash.includes('pos')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; pick('position'); $('text').value = 'Zkouška z UV-5R Mini'; $('locate').click(); await z(500); }
   } else {
     is('the radio connected', lit('bt') && $('start').hidden && !on, `diagnostics on ${on}`);
@@ -71,6 +72,12 @@ if (!location.hash.includes('idle')) {
     is('an object taken back', mk().length === 1 && !$('stations').textContent.includes('RALLY'));
     document.querySelector('[data-call="OK1MOB-9"]').click();
     is('a message filled in, not sent', $('main').dataset.view === 'aprs' && $('msgto').value === 'OK1MOB-9' && !$('msgrow').hidden && !marks().length, $('msgto').value); pick('status');
+    $('text').value = '';
+    const type = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('change')); }, kept = k => localStorage.getItem('packet.' + k);
+    type('from', 'ok1cdj-7'); type('lpeer', 'ok0nag-1'); type('msgto', 'ok1xyz-9');
+    is('call signs kept when typed, mine for the terminal too', kept('from') === 'OK1CDJ-7' && $('lme').value === 'OK1CDJ-7' && kept('lme') === 'OK1CDJ-7' && kept('lpeer') === 'OK0NAG-1' && kept('msgto') === 'OK1XYZ-9', $('lme').value);
+    type('from', 'x y'); is('not a call sign: not kept', kept('from') === 'OK1CDJ-7', kept('from'));
+    const opts = id => [...$(id).options].map(o => o.value).join(); is('stations heard are offered', opts('mates').includes('OK1MOB-9') && !opts('mates').includes('RALLY'), opts('mates'));
     $('from').value = 'not a call'; $('send').click(); await z(50);
     is('a wrong call sign', $('note').classList.contains('bad'));
     $('from').value = 'ok1cdj-7'; $('text').value = 'test'; $('send').click(); await z(100);
@@ -88,6 +95,25 @@ if (!location.hash.includes('idle')) {
     $('send').click(); await z(7000);
     is('position transmitted', marks().length === 6 && marks()[0] === 'odvysíláno' && $('log').firstChild.textContent.includes('!5005.01N/01425.33E['), $('log').firstChild.textContent);
     is('position not kept', !Object.values(localStorage).some(x => x.includes('50.08')));
+    const talk = () => [...document.querySelectorAll('#talk li')].map(x => x.textContent), N = () => marks().length;
+    const say2 = async (from, s) => { for (let i = 0; i < 2; i++) { hear(from, 'APRS', [], s); await z(300); } };      // twice: the made-up air loses some
+    let had = N(); $('tab-term').click(); await say2('OK1XYZ-9', ':OK1CDJ-7 :<b>zdar</b>{5');
+    is('a message for me, unread, nothing sent by itself', $('unread').textContent === '1' && N() === had, $('unread').textContent + talk());
+    $('tab-aprs').click(); pick('message'); $('threads').querySelector('button').click();
+    is('the conversation, no HTML in it', $('unread').hidden && talk().length === 1 && talk()[0].includes('<b>zdar</b>'), talk().join('|'));
+    document.querySelector('#talk button').click(); await z(6000);
+    is('acknowledged by a button', $('log').querySelector('.tx p').textContent === ':OK1XYZ-9 :ack5' && talk()[0].includes('potvrzeno') && N() === had + 1, talk()[0]);
+    $('text').value = 'jak se vede'; had = N(); $('send').click(); await z(6000);
+    const sentNo = /\{(\d+)$/.exec($('log').querySelector('.tx p').textContent)[1];
+    is('a message transmitted', N() === had + 1 && talk()[1].includes('odvysíláno 1× ze 4') && $('text').value === '', talk()[1]);
+    await z(36000);
+    is('no answer: transmitted again with the same number', N() === had + 2 && $('log').querySelector('.tx p').textContent.endsWith('{' + sentNo) && talk()[1].includes('2× ze 4'), talk()[1]);
+    await say2('OK1XYZ-9', ':OK1CDJ-7 :ack' + sentNo); await z(200000);
+    is('delivered, not repeated any more', N() === had + 2 && talk()[1].includes('doručeno'), talk()[1]);
+    allow = false; $('text').value = 'ticho'; had = N(); $('send').click(); await z(100000);
+    is('key 0 not pressed: not repeated', N() === had + 1 && talk()[2].includes('nepotvrzeno'), talk()[2]);
+    allow = true; $('autoack').click(); had = N(); await say2('OK1XYZ-9', ':OK1CDJ-7 :samo{6'); await z(6000);
+    is('acknowledged by itself when allowed, once', N() === had + 1 && $('log').querySelector('.tx p').textContent === ':OK1XYZ-9 :ack6', String(N() - had)); $('autoack').click(); pick('status');
     allow = false; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(14000);
     is('told that the radio does not transmit', screen().includes('neodvysílalo'), screen());
     allow = true; await z(60000);
@@ -97,6 +123,7 @@ if (!location.hash.includes('idle')) {
     is('the answer whole, no HTML in it', screen().includes('<i><b>q</b></i> '.repeat(20)) && !$('screen').querySelector('b,i') && !lit('sta'), screen());
     $('language').click();
     is('English', $('lgo').textContent === 'End the connection' && document.documentElement.lang === 'en'); $('language').click();
+    is('stations used are offered', opts('nodes') === 'OK0NAG-1' && opts('mates').startsWith('OK1XYZ-9'), opts('nodes') + '|' + opts('mates'));
     $('line').value = 'b'; $('lsend').click(); await z(90000);
     is('the BBS closed it', !lit('con') && screen().trim().endsWith('Stanice spojení ukončila.'), screen());
     is('the link left as it is', !asked.length, asked.join());

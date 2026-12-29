@@ -96,8 +96,8 @@ function body(from, to, path, s, deep) {
     Object.assign(r, { name: m[1].trim(), kind: 'object', gone: m[2] === '_', at: place(m[3]) });
   } else if (k === '>') r.note = clean(s.slice(TIME.test(s.slice(1)) ? 8 : 1));
   else if (k === ':') {
-    const m = /^:([\x20-\x7E]{9}):(.*)$/s.exec(s), x = m && /^(.*?)(?:\{([A-Za-z0-9]{1,5})\}?[A-Za-z0-9]*)?$/s.exec(m[2]);
-    if (m) r.message = { to: m[1].trim(), text: clean(x[1]), no: x[2] ?? null };
+    const m = /^:([\x20-\x7E]{9}):(.*)$/s.exec(s), x = m && /^(.*?)(?:\{([A-Za-z0-9]{1,5})(?:\}([A-Za-z0-9]{0,5}))?)?$/s.exec(m[2]);
+    if (m) r.message = { to: m[1].trim(), text: clean(x[1]), no: x[2] ?? null, ack: x[3] || null };
   }
   if (!r.at && k !== ';' && k !== ')') {          // old digipeaters have their name in front of it
     const i = s.indexOf('!');

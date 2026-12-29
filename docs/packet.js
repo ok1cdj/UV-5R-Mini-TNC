@@ -126,6 +126,8 @@ export function message(to, t, n) {
   return new TextEncoder().encode(`:${to.trim().toUpperCase().padEnd(9)}:${t}{${n}`);
 }
 
+export const ack = (to, no) => new TextEncoder().encode(`:${to.trim().toUpperCase().padEnd(9)}:ack${no}`);
+
 // The app's diagnostics: "D 74087 162 ..." -> the numbers, or null
 export function diag(b) {
   const t = String.fromCharCode(...b);
