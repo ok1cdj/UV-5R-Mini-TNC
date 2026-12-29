@@ -31,7 +31,16 @@ function place(s) {
   return more(p, s.slice(13));
 }
 
+// Weather, after the sign _: '000/000g000t034b10164h93XPIC' -> '1 °C · 93 % · 1016 hPa · 0 km/h'. What follows names the station's program
+function weather(s) {
+  const wind = /^\d{3}\/(\d{3})/.exec(s), get = k => { const m = new RegExp(`^(?:.{3}/.{3})?(?:[a-zA-Z#][\\d. -]+)*?${k}(-?\\d+)`).exec(s); return m && +m[1]; };
+  const t = get('t'), h = get('h'), b = get('b');
+  return [t !== null && `${Math.round((t - 32) / 1.8)} °C`, h !== null && `${h || 100} %`, b !== null && `${Math.round(b / 10)} hPa`, wind && `${Math.round(+wind[1] * 1.609)} km/h`].filter(Boolean).join(' · ');
+}
+
 function more(p, s) {                            // course and speed, height, the rest is the comment
+  const w = p.sym?.[1] === '_' && weather(s);
+  if (w) { p.note = w; return ok(p); }
   const m = p.sym?.[1] !== '_' && /^(\d{3})\/(\d{3})/.exec(s);
   if (m) {
     if (+m[1] <= 360 && +m[1]) { p.course = +m[1]; p.speed = Math.round(+m[2] * KNOT); }

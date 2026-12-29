@@ -47,6 +47,9 @@ assert.equal(read(ui('!4903.50N107201.75W#PHG2530iGate\r\n')).note, 'iGate');
 r = read(ui('}OK2ABC-1>APMI06,TCPIP,OK0BAF*:@291332z4903.50N/07201.75W', 'OK0BAF'));
 near(r.at, 49.05833, -72.02917);
 assert.deepEqual([r.name, r.at.sym], ['OK2ABC-1', null]);
+assert.equal(read(ui('!4903.50N/07201.75W_000/010g012t034r000b10164h93XPIC E2496')).note, '1 °C · 93 % · 1016 hPa · 16 km/h');
+assert.equal(read(ui('!4903.50N/07201.75W_.../...g...t-04h00')).note, '-20 °C · 100 %');
+assert.equal(read(ui('!4903.50N/07201.75W_that is all')).note, 'that is all');
 // nonsense: no place, and never an exception
 for (const s of ['!', '!9903.50N/07201.75W-', '!4903.50N/19901.75W-', '=/', ';short', ')x', '`', "'abc", '}', '}x>y', ':', '/092345z', '@', 'T#1', '\x1C\x1C'])
   assert.equal(read(ui(s))?.at ?? null, null, s);
