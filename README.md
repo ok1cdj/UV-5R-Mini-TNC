@@ -9,7 +9,7 @@ and transmits theirs.
 
 ## 💻 [Open the web app: uv5r-tnc.ok1cdj.com](https://uv5r-tnc.ok1cdj.com/)
 
-A packet terminal, APRS and a list of the traffic, over Bluetooth. Chrome on a computer or on Android, nothing to install.
+A packet terminal, APRS messages, the stations heard on a map, and a list of the traffic, over Bluetooth. Chrome on a computer or on Android, nothing to install.
 
 ## 🔌 Bluetooth or cable
 
@@ -49,8 +49,21 @@ Other apps receive with the FSK modem inside the radio chip, which was not made 
 The 64 packets imitate eight kinds of station: clean, noisy, quiet, long, with a clock 1.5 % off and others. The other two apps got plain packets, on
 2026-12-25. Others report better results with them: the author of TNC BLE [about 6 of 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
-**This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and with Open UV-5R Mini 1.0.28, and a strong signal from an IC-705. On 1.0.28 only receiving
-was tried. Not tried: an NRF radio and everyday traffic from an antenna. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+### Tried on the air
+
+<img src="pictures/air.jpg" width="300" alt="The radio outdoors, packets received on 144.800 MHz on its display">
+
+The radio that day, with the first 17 packets.
+
+On 2026-12-29, outdoors on 144.800 MHz: 0.93 on Open UV-5R Mini 1.0.28, the web app over Bluetooth.
+
+- 116 packets received in 20 minutes, from 34 call signs, direct and through digipeaters. How many were missed is not known.
+- A position went out and came back through a digipeater four seconds later.
+- A message to the APRS service WXNOW was acknowledged, and its answer arrived.
+- It was a weak spot for transmitting: 2 of 17 transmissions were heard back from a digipeater, and two other messages got no acknowledgement.
+
+**This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and with Open UV-5R Mini 1.0.28. Not tried: an NRF radio, and transmitting with 0.93 on the SQ3A
+Edition. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
@@ -71,8 +84,10 @@ With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. 
 The radio transmits on its VFO frequency as soon as the channel is free.
 
 **Your position.** On the page's APRS tab pick Position, then *Find my position* or type it in. Nothing is sent before you press Transmit; then it is public with your
-call sign. The browser remembers the
-position for the next time; empty the field to forget it.
+call sign. The browser remembers the position for the next time; empty the field to forget it. Find it again before you transmit from another place.
+
+**Stations and messages.** The Stations tab lists the stations and objects heard, kept in the browser for 90 days, and shows them on a map (the map needs the internet). *Message*
+at a station opens the conversation: a message is transmitted up to four times, until the station acknowledges it. The traffic can be saved to a file.
 
 **Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried.

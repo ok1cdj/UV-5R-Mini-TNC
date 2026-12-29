@@ -8,7 +8,7 @@ nebo s jeho verzí [SQ3A Edition](https://github.com/kosonowski/Open-UV5R-Mini-S
 
 ## 💻 [Otevřít webovou appku: uv5r-tnc.ok1cdj.com](https://uv5r-tnc.ok1cdj.com/)
 
-Paketový terminál, APRS a výpis provozu přes Bluetooth. Stačí Chrome na počítači nebo na Androidu, nic se neinstaluje.
+Paketový terminál, zprávy APRS, slyšené stanice na mapě a výpis provozu přes Bluetooth. Stačí Chrome na počítači nebo na Androidu, nic se neinstaluje.
 
 ## 🔌 Bluetooth, nebo kabel
 
@@ -48,8 +48,20 @@ Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25
 Těch 64 paketů napodobuje osm druhů stanic: čisté, zašuměné, tiché, dlouhé, s hodinami o 1,5 % vedle a další. Druhé dvě appky dostaly 25. 12. 2026 obyčejné pakety.
 Jiní s nimi mají výsledky lepší: autor TNC BLE uvádí [asi 6 z 10](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/164).
 
-**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a s Open UV-5R Mini 1.0.28, a se silným signálem z IC-705. Na 1.0.28 jen příjem.
-Nevyzkoušené je rádio NRF a běžný provoz z antény. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+### Vyzkoušeno v éteru
+
+<img src="pictures/air.jpg" width="300" alt="Rádio venku, na displeji pakety přijaté na 144,800 MHz">
+
+Rádio ten den, s prvními 17 pakety.
+
+29. 12. 2026 venku na 144,800 MHz: verze 0.93 na Open UV-5R Mini 1.0.28, webová appka přes Bluetooth.
+
+- Za 20 minut přijato 116 paketů od 34 značek, přímo i přes převaděče. Kolik jich uniklo, nevíme.
+- Vyslaná poloha se za čtyři sekundy vrátila přes převaděč.
+- Službě WXNOW v síti APRS došla zpráva, potvrdila ji a její odpověď dorazila.
+- Pro vysílání to bylo slabé místo: ze 17 vysílání se přes převaděč vrátila dvě a dvě další zprávy zůstaly bez potvrzení.
+
+**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a s Open UV-5R Mini 1.0.28. Nevyzkoušené je rádio NRF a vysílání verze 0.93 na SQ3A Edition. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
 
 S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
 
@@ -70,7 +82,10 @@ S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajt�
 kmitočtu svého VFO, jakmile je kanál volný.
 
 **Poloha.** Na stránce v záložce APRS zvolte Polohu a pak *Zjistit polohu*, nebo ji napište. Dokud nestisknete Vyslat, nic se neodešle; potom je veřejná i s vaší značkou.
-Stránka si ji neukládá.
+Prohlížeč si polohu pamatuje pro příště, vymazáním pole ji zapomene. Před vysláním z jiného místa ji zjistěte znovu.
+
+**Stanice a zprávy.** Záložka Stanice ukazuje slyšené stanice a objekty, v prohlížeči zůstanou 90 dní, a zobrazí je i na mapě (ta potřebuje internet). Tlačítko *Zpráva*
+u stanice otevře konverzaci: zpráva se vysílá nejvýš čtyřikrát, dokud ji stanice nepotvrdí. Provoz jde uložit do souboru.
 
 **Jiné programy.** Packet Commander na iPadu přes appku přijímá. Služba Bluetooth je podle
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), takže další programy, které ji znají, by měly fungovat; vyzkoušené nejsou.
