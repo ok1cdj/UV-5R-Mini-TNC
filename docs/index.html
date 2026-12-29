@@ -4,12 +4,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://stats.ok1cdj.com; connect-src 'self' https://stats.ok1cdj.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://stats.ok1cdj.com; connect-src 'self' https://stats.ok1cdj.com; img-src 'self' data: https://api.mapy.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#21383c">
 <title>UV-5R Mini TNC</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="ui.js"></script>
 <!-- after ui.js: a slow answer must not hold the page back. Counts visits on the page's own address only -->
@@ -46,6 +47,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-term" data-view="term" aria-controls="view-term" type="button" data-t="terminal"></button>
     <button role="tab" id="tab-aprs" data-view="aprs" aria-controls="view-aprs" type="button">APRS</button>
+    <button role="tab" id="tab-stations" data-view="stations" aria-controls="view-stations" type="button" data-t="stations"></button>
     <button role="tab" id="tab-mon" data-view="mon" aria-controls="view-mon" type="button" data-t="traffic"></button>
   </nav>
 
@@ -89,6 +91,20 @@
       <label><span data-t="to"></span><input id="to" autocomplete="off" autocapitalize="characters" spellcheck="false" value="APZUV5" required></label>
       <p class="buttons"><button class="main-button" id="send" disabled data-t="transmit"></button><button class="plain" id="four" type="button" disabled data-t="four"></button></p>
     </form>
+  </section>
+
+  <section class="stations" id="view-stations" role="tabpanel" aria-labelledby="tab-stations">
+    <div class="bar">
+      <label><span data-t="order"></span><select id="order"><option value="last" data-t="byLast"></option><option value="far" data-t="byFar"></option><option value="name" data-t="byName"></option></select></label>
+      <button class="plain" id="here" type="button" data-t="locate"></button>
+      <button class="plain" id="mapgo" type="button" aria-expanded="false" aria-controls="map"></button>
+      <button class="plain" id="forget" type="button" data-t="clear"></button>
+    </div>
+    <p class="hint" id="herehint"></p>
+    <p class="hint" id="mapsays" role="status"></p>
+    <div id="map" hidden></div>
+    <p class="empty" id="nobody" data-t="nobody"></p>
+    <ul id="stations"></ul>
   </section>
 
   <section class="mon" id="view-mon" role="tabpanel" aria-labelledby="tab-mon">

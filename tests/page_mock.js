@@ -48,11 +48,29 @@ if (!location.hash.includes('idle')) {
     $('line').value = 'l'; $('lsend').click(); await z(17000);
     hear('OK2ABC-7', 'APRS', ['WIDE1-1'], '>QRV 145.500'); await z(400);
     const v = location.hash.match(/view-(\w+)/); if (v) $('tab-' + v[1]).click();
-    if (location.hash.includes('pos')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; pick('position'); $('text').value = 'Zkouška z UV-5R Mini'; $('locate').click(); }
+    if (location.hash.includes('map')) { hear('OK1MOB-9', 'APRS', ['WIDE1-1'], '!4958.10N/01404.20E>088/036/A=001234Mobil'); $('mapgo').click(); await z(1500); [...document.querySelectorAll('#map .mark')].at(-1).click(); await z(1500); }
+    if (location.hash.includes('pos')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; pick('position'); $('text').value = 'Zkouška z UV-5R Mini'; $('locate').click(); await z(500); }
   } else {
     is('the radio connected', lit('bt') && $('start').hidden && !on, `diagnostics on ${on}`);
     hear('OK1XYZ', 'APRS', ['WIDE1-1'], '<b>x</b>');
     is('heard, no HTML in it', lit('rx') && $('log').textContent.includes('<b>x</b>') && !$('log').querySelector('p b'));
+    hear('OK1MOB-9', 'APRS', [], '!4950.10N/01410.20E>088/036/A=001234<b>Brdy</b>'); hear('OK0BAF', 'APRS', [], ';RALLY    *092345z4950.10N/01410.20E/start'); await z(100);
+    const st = () => [...document.querySelectorAll('#stations li')].map(x => x.textContent);
+    is('stations heard, no HTML in them', st().length === 3 && st()[0].includes('RALLY objekt od OK0BAF') && st()[1].includes('67 km/h · 376 m · přímo') && st()[1].includes('<b>Brdy</b>') && st()[2].includes('poloha neznámá'), st().join('|'));
+    $('place').value = '50.08354, 14.42211'; $('place').oninput();
+    is('distance and direction', st()[1].includes('33 km JZ'), st()[1]); $('place').value = ''; $('place').oninput();
+    is('no message to an object', document.querySelectorAll('#stations button').length === 2);
+    is('no map before it is asked for', $('map').hidden && !performance.getEntriesByType('resource').some(r => /leaflet\.js|maptiles/.test(r.name)));
+    $('tab-stations').click(); $('mapgo').click(); await z(2500);
+    const mk = () => [...document.querySelectorAll('#map .mark')];
+    is('the map with a station and an object', mk().map(m => m.textContent).sort().join() === '📍RALLY,🚗OK1MOB-9' && document.querySelectorAll('#map .leaflet-tile-loaded').length > 0 && !$('mapsays').textContent, mk().map(m => m.textContent).join());
+    is('Mapy.com credited', !!document.querySelector('#map .mapy-logo img') && $('map').textContent.includes('© Seznam.cz'));
+    mk().find(m => m.textContent.includes('MOB')).click(); await z(500);
+    is('a bubble, no HTML in it', document.querySelector('.leaflet-popup-content')?.textContent.includes('<b>Brdy</b>') && !!document.querySelector('.leaflet-popup [data-call="OK1MOB-9"]'), document.querySelector('.leaflet-popup-content')?.textContent);
+    hear('OK0BAF', 'APRS', [], ';RALLY    _092345z4950.10N/01410.20E/'); await z(200);
+    is('an object taken back', mk().length === 1 && !$('stations').textContent.includes('RALLY'));
+    document.querySelector('[data-call="OK1MOB-9"]').click();
+    is('a message filled in, not sent', $('main').dataset.view === 'aprs' && $('msgto').value === 'OK1MOB-9' && !$('msgrow').hidden && !marks().length, $('msgto').value); pick('status');
     $('from').value = 'not a call'; $('send').click(); await z(50);
     is('a wrong call sign', $('note').classList.contains('bad'));
     $('from').value = 'ok1cdj-7'; $('text').value = 'test'; $('send').click(); await z(100);

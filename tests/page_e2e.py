@@ -20,6 +20,16 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def do_GET(self):                    # map.js in the test asks here, not Mapy.com
+        if not self.path.startswith(('/v1/maptiles/', '/img/api/')):
+            return super().do_GET()
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path fill="#dfe8d5" stroke="#9ab08c" d="M0 0h256v256H0z"/></svg>'
+        self.send_response(200)
+        self.send_header('Content-Type', 'image/svg+xml')
+        self.send_header('Content-Length', str(len(svg)))
+        self.end_headers()
+        self.wfile.write(svg)
+
 
 with tempfile.TemporaryDirectory() as d:
     web = os.path.join(d, 'web')
@@ -31,6 +41,11 @@ with tempfile.TemporaryDirectory() as d:
     s = re.sub(r'<script defer src="https:.*?</script>', '', s)      # no visits from a test
     assert 'data-website-id' not in s
     open(p, 'w', encoding='utf-8').write(s.replace('src="ui.js"', 'src="page_mock.js"'))
+    for name, was, now in (('map.js', "'https://api.mapy.com/'", "'/'"), ('mapkey.js', "KEY = '", "KEY = 'test")):
+        f = os.path.join(web, name)
+        s = open(f, encoding='utf-8').read()
+        assert s.count(was) == 1
+        open(f, 'w', encoding='utf-8').write(s.replace(was, now))
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=web))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     n = 0
@@ -47,7 +62,7 @@ with tempfile.TemporaryDirectory() as d:
         dark = '--blink-settings=preferredColorScheme=0'
         jobs = [chrome('--virtual-time-budget=62000', '--window-size=' + size, '--screenshot=' + os.path.join(to, name + '.png'), *more, tag='#' + tag)
                 for name, size, tag, more in (('page', '1280,860', 'shot', []), ('page-en', '1280,860', 'shot-en', []), ('dark', '1280,860', 'shot', [dark]), ('start', '1280,860', 'idle', []),
-                                              ('narrow', '500,900', 'shot', []), ('narrow-pos', '500,1000', 'shot-view-aprs-pos', []), ('pos', '1280,860', 'shot-view-aprs-pos', []), ('narrow-aprs', '500,900', 'shot-view-aprs', []), ('aprs', '1280,860', 'shot-view-aprs', []))]
+                                              ('narrow', '500,900', 'shot', []), ('narrow-pos', '500,1000', 'shot-view-aprs-pos', []), ('pos', '1280,860', 'shot-view-aprs-pos', []), ('stations', '1280,1150', 'shot-view-stations-map-pos', []), ('stations-dark', '1280,1150', 'shot-view-stations-map-pos', [dark]), ('narrow-map', '500,1150', 'shot-view-stations-map', []), ('narrow-stations', '500,900', 'shot-view-stations', []), ('narrow-aprs', '500,900', 'shot-view-aprs', []), ('aprs', '1280,860', 'shot-view-aprs', []))]
         for j in jobs:
             j.communicate(timeout=100)
         sys.exit()

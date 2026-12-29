@@ -1,11 +1,13 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import { DATA, HARD, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
+import { Stations, sign } from './aprs.js';
+import { KEY } from './mapkey.js';
 import { Tnc } from './ble.js';
 import { Link, airtime } from './link.js';
 import { TEXTS } from './texts.js';
 
 const $ = id => document.getElementById(id);
-const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'symbol', 'lme', 'lpeer', 'lpath'];   // kept in the browser. The place is not, on purpose
+const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'symbol', 'lme', 'lpeer', 'lpath', 'order'];   // kept in the browser. The place is not, on purpose
 const WAIT = 25000;                  // ms for the radio to say that a packet went out
 const SENT = 18;                     // the number in the diagnostics that counts transmitted frames (from 0.8)
 const SPAN = 120000;                 // ms on the tape
@@ -13,6 +15,8 @@ const keep = { get: k => { try { return localStorage.getItem('packet.' + k); } c
 
 let lang = keep.get('lang') ?? (/^(cs|sk)/.test(navigator.language) ? 'cs' : 'en');
 let name = null, base = null, waiting = [], heard = 0, sent = 0, msgno = Math.floor(Math.random() * 900) + 100, asking = false, found = null, link = null, decode = null, note = ['', false];
+const stations = new Stations(keep.get('stations'));
+let map = null, mapOn = !!keep.get('map'), mapComes = false, mapBad = false;
 let bars = [];                       // { at, ms, tx }
 const t = (k, ...a) => TEXTS[lang][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 
@@ -92,11 +96,13 @@ function speak() {
   counts();
   linkText();
   kinds();
+  roll();
 }
 
 function view(v) {
   $('main').dataset.view = v;
   for (const b of document.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', b.dataset.view === v);
+  mapping();
 }
 
 // ---- the traffic
@@ -133,6 +139,11 @@ function onframe({ cmd, data }) {
     row('rx', head(p), p.info ? lines(p.info) : '');
     link?.receive(p);
     lamps();
+    if (p.from !== $('lme').value.trim().toUpperCase()) {
+      stations.hear(p, $('from').value);
+      keep.set('stations', stations.save());
+      roll();
+    }
   } else row('rx', t('unreadable'), Array.from(data, b => b.toString(16).padStart(2, '0')).join(' '));
 }
 
@@ -287,20 +298,96 @@ function kinds() {
 // Asked for only on the button, shown before anything is transmitted, and never kept
 $('locate').onclick = () => {
   if (!navigator.geolocation) return say('noPlace', true);
-  $('locate').disabled = true;
+  $('locate').disabled = $('here').disabled = true;
   say('locating');
   navigator.geolocation.getCurrentPosition(p => {
-    $('locate').disabled = false;
+    $('locate').disabled = $('here').disabled = false;
     $('place').value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;
     found = { at: new Date().toLocaleTimeString('cs-CZ'), m: Math.round(p.coords.accuracy) };
     say('');
     kinds();
+    roll();
   }, e => {
-    $('locate').disabled = false;
+    $('locate').disabled = $('here').disabled = false;
     say(e.code === 1 ? 'placeDenied' : 'noPlace', true);
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 };
-$('place').oninput = () => { found = null; kinds(); };
+$('place').oninput = () => { found = null; kinds(); roll(); };
+
+// ---- the stations heard
+const ago = at => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? t('now') : m < 60 ? t('minutes', m) : t('hours', Math.floor(m / 60)); };
+
+function about(e) {                  // a station in words: { box, button or null }
+  const box = document.createElement('div'), b = document.createElement('b');
+  const add = (cls, s) => { const p = document.createElement('p'); p.className = cls; p.textContent = s; box.append(p); };
+  b.textContent = e.name;
+  box.append(b);
+  if (e.kind === 'object') { const s = document.createElement('small'); s.textContent = ' ' + t('object', e.from); b.append(s); }
+  const far = e.km === undefined ? '' : `${e.km.toLocaleString(lang, { maximumFractionDigits: e.km < 10 ? 1 : 0 })} km ${t('compass').split(' ')[Math.round(e.deg / 45) % 8]}`;
+  const way = e.via === '' ? t('direct') : e.via === '?' ? t('digi') : t('through', e.via);
+  add('more', [ago(e.last), e.at ? far : t('noPos'), e.at?.speed ? `${e.at.speed} km/h` : '', e.at?.alt !== undefined ? `${e.at.alt} m` : '', way, t('packets', e.n)].filter(Boolean).join(' · '));
+  if (e.note) add('', e.note);
+  if (e.kind !== 'station' || !parseCall(e.name)) return { box, button: null };
+  const w = document.createElement('button');
+  w.type = 'button';
+  w.className = 'plain';
+  w.dataset.call = e.name;
+  w.textContent = t('write');
+  w.setAttribute('aria-label', t('writeTo', e.name));
+  w.onclick = () => write(e.name);
+  return { box, button: w };
+}
+
+function roll() {
+  const here = parsePlace($('place').value), l = stations.list($('order').value, here), had = document.activeElement?.closest('#stations') && document.activeElement.dataset.call;
+  $('nobody').hidden = l.length > 0;
+  $('herehint').textContent = here ? t('hereIs', $('place').value) : t('noHere');
+  $('stations').replaceChildren(...l.map(e => {
+    const li = document.createElement('li'), icon = document.createElement('i'), { box, button } = about(e);
+    icon.textContent = sign(e.at?.sym);
+    icon.setAttribute('aria-hidden', 'true');
+    li.append(icon, box, ...(button ? [button] : []));
+    return li;
+  }));
+  if (had) [...$('stations').querySelectorAll('button')].find(b => b.dataset.call === had)?.focus();
+  $('mapgo').textContent = t(mapOn ? 'hideMap' : 'showMap');
+  $('mapsays').textContent = mapOn && mapBad ? t('noMap') : '';
+  if (mapOn) map?.show(l, here);
+}
+
+// The map and Leaflet are taken when it is first seen, not with the page
+async function mapping() {
+  $('mapgo').hidden = !KEY;
+  $('map').hidden = !(KEY && mapOn);
+  $('mapgo').setAttribute('aria-expanded', !$('map').hidden);
+  if ($('map').hidden || map || mapComes || $('main').dataset.view !== 'stations') return;
+  mapComes = true;
+  try {
+    const { createMap } = await import('./map.js');
+    map = createMap($('map'), {
+      about: e => { const { box, button } = about(e); if (button) box.append(button); return box; },
+      ontiles: ok => { if (mapBad === !ok) return; mapBad = !ok; $('mapsays').textContent = ok ? '' : t('noMap'); },
+    });
+  } catch { mapBad = true; }
+  mapComes = false;
+  roll();
+}
+$('mapgo').onclick = () => { mapOn = !mapOn; keep.set('map', mapOn ? '1' : ''); mapping(); roll(); };
+
+function write(call) {               // only fills the form in: Transmit is the user's
+  map?.close();
+  document.querySelector('[name=kind][value=message]').checked = true;
+  $('msgto').value = call;
+  $('text').value = '';
+  kinds();
+  view('aprs');
+  $('text').focus();
+}
+
+$('order').onchange = () => { keep.set('order', $('order').value); roll(); };
+$('here').onclick = () => $('locate').click();
+$('forget').onclick = () => { stations.clear(); keep.set('stations', stations.save()); roll(); };
+setInterval(roll, 30000);
 
 async function send(times) {
   try {
