@@ -1,6 +1,6 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
-import { Stations, distance, read, via } from '../docs/aprs.js';
+import { Stations, distance, mobile, read, via } from '../docs/aprs.js';
 import { symbol } from '../docs/symbols.js';
 import { frame, message, parse, position } from '../docs/packet.js';
 
@@ -78,7 +78,19 @@ assert.equal(s.list()[0].from, 'OK0BAF-2');
 s.hear(ui(';RALLY    _092345z4903.50N/01401.75E>', 'OK0BAF-2'), '', 6000);
 assert.equal(s.list().length, 2);
 assert.deepEqual(new Stations(s.save(), 7000).list(), s.list());
-assert.equal(new Stations(s.save(), 2000 + 90 * 24 * 3600e3).list().length, 1);
+assert.equal(new Stations(s.save(), 1999 + 90 * 24 * 3600e3).list().length, 1);     // the digipeater, not the car
+
+// What moves is kept for an hour, the rest for 90 days
+const H = 3600e3, m = new Stations(null, 0), say = (from, x, at = 0) => m.hear(ui(x, from), '', at), names = () => m.list('name').map(e => e.name).join();
+say('OK1CAR', '!5005.12N/01425.33E>');  say('OK1WLK-7', '>hi');  say('OK1HOM', '!5005.12N/01425.33E-');  say('OK1TXT', '>hi');
+say('OK1DIG', '!5005.12N/01425.33E#');  say('OK1IGT-10', '!5005.12NL01425.33E&');  say('OK1WX-9', '!5005.12N/01425.33E_090/010g012t034');
+say('OK1TRK', '!5005.12N/01425.33E-');  say('OK1TRK', '!5015.12N/01425.33E-');
+assert.deepEqual(m.list('name').filter(mobile).map(e => e.name), ['OK1CAR', 'OK1TRK', 'OK1WLK-7']);
+assert.ok(!m.prune(H - 1) && m.prune(H));
+assert.equal(names(), 'OK1DIG,OK1HOM,OK1IGT-10,OK1TXT,OK1WX-9');
+say('OK1CAR', '!5005.12N/01425.33E>', 2 * H);
+assert.ok(names().includes('OK1CAR') && !new Stations(m.save(), 3 * H).list().some(e => e.name === 'OK1CAR'));
+assert.ok(m.prune(91 * 24 * H) && !names());
 for (const bad of ['', 'x', '{}', '[1,null,{}]', undefined]) assert.equal(new Stations(bad).list().length, 0);
 for (let i = 0; i < 1100; i++) s.hear(ui('>x', `O${i}A`), '', 8000 + i);
 assert.ok(s.list().length === 1000 && s.list()[0].name === 'O1099A');

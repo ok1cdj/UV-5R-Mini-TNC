@@ -86,7 +86,7 @@ The radio transmits on its VFO frequency as soon as the channel is free.
 **Your position.** On the page's APRS tab pick Position, then *Find my position* or type it in. Nothing is sent before you press Transmit; then it is public with your
 call sign. The browser remembers the position for the next time; empty the field to forget it. Find it again before you transmit from another place.
 
-**Stations and messages.** The Stations tab lists the stations and objects heard, kept in the browser for 90 days, and shows them on a map (the map needs the internet). *Message*
+**Stations and messages.** The Stations tab lists the stations and objects heard, kept in the browser for 90 days (mobile ones for an hour after they were last heard), and shows them on a map (the map needs the internet). *Message*
 at a station opens the conversation: a message is transmitted up to four times, until the station acknowledges it. The traffic can be saved to a file.
 
 **Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of

@@ -11,7 +11,7 @@ localStorage.setItem('packet.lang', location.hash.includes('en') ? 'en' : 'cs');
 if (location.hash.includes('kept')) {      // a browser that was here before
   const at = Date.now() - 60 * 864e5;
   for (const [k, v] of Object.entries({ here: JSON.stringify({ v: '50.08354, 14.42211', at, m: 12 }), path: 'WIDE1-1,WIDE2-1', from: 'OK1CDJ-7',
-    stations: JSON.stringify([{ name: 'OK1OLD', from: 'OK1OLD', kind: 'station', n: 3, note: 'x', via: '', last: at, at: { lat: 49.835, lon: 14.17, sym: '/>' } }]) })) localStorage.setItem('packet.' + k, v);
+    stations: JSON.stringify([{ name: 'OK1OLD', from: 'OK1OLD', kind: 'station', n: 3, note: 'x', via: '', last: at, at: { lat: 49.835, lon: 14.17, sym: '/-' } }]) })) localStorage.setItem('packet.' + k, v);
 }
 const shot = location.hash.includes('shot');
 const $ = i => document.getElementById(i), z = ms => new Promise(r => setTimeout(r, ms)), E = s => new TextEncoder().encode(s);

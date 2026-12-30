@@ -421,6 +421,7 @@ function about(e) {                  // a station in words: { box, button or nul
 }
 
 function roll() {
+  if (stations.prune()) keep.set('stations', stations.save());
   const here = parsePlace($('place').value), l = stations.list($('order').value, here), had = document.activeElement?.closest('#stations') && document.activeElement.dataset.call;
   offer();
   $('nobody').hidden = l.length > 0;

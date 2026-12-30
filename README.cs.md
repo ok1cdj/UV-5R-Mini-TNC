@@ -84,7 +84,7 @@ kmitočtu svého VFO, jakmile je kanál volný.
 **Poloha.** Na stránce v záložce APRS zvolte Polohu a pak *Zjistit polohu*, nebo ji napište. Dokud nestisknete Vyslat, nic se neodešle; potom je veřejná i s vaší značkou.
 Prohlížeč si polohu pamatuje pro příště, vymazáním pole ji zapomene. Před vysláním z jiného místa ji zjistěte znovu.
 
-**Stanice a zprávy.** Záložka Stanice ukazuje slyšené stanice a objekty, v prohlížeči zůstanou 90 dní, a zobrazí je i na mapě (ta potřebuje internet). Tlačítko *Zpráva*
+**Stanice a zprávy.** Záložka Stanice ukazuje slyšené stanice a objekty, v prohlížeči zůstanou 90 dní (mobilní hodinu od posledního slyšení), a zobrazí je i na mapě (ta potřebuje internet). Tlačítko *Zpráva*
 u stanice otevře konverzaci: zpráva se vysílá nejvýš čtyřikrát, dokud ji stanice nepotvrdí. Provoz jde uložit do souboru.
 
 **Jiné programy.** Packet Commander na iPadu přes appku přijímá. Služba Bluetooth je podle

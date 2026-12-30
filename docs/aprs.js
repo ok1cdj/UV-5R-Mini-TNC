@@ -131,14 +131,31 @@ export function distance(a, b) {                 // km, and the bearing from a t
   return { km: 12742 * Math.asin(Math.min(1, Math.sqrt(h))), deg: (Math.round(c / r) + 360) % 360 };
 }
 
-const MOST = 1000, KEEP = 90 * 24 * 3600e3;
+const MOST = 1000, KEEP = 90 * 24 * 3600e3, MOVING = 3600e3, FAR = 1;      // FAR: km, more than the digits left out of a place make
+
+// Does it move about? Digipeaters, gateways and weather stations never do. Others by the symbol, the speed, a place that has changed,
+// and by the call sign's number where no place is known
+export function mobile(e) {
+  const [table, code] = e.at?.sym ?? '';
+  if (code && '#&_'.includes(code)) return false;
+  if (e.moved || e.at?.speed > 0) return true;
+  if (code) return (table === '/' ? "$'()*<=>CFOPRSUXY[^abefgjkpsuv" : '>OS[^ksuv').includes(code);
+  return !e.at && e.kind === 'station' && /-(5|7|8|9|11|14)$/.test(e.name);
+}
 
 export class Stations {
   constructor(saved, now = Date.now()) {
     this.all = new Map();
     let l = [];
     try { l = JSON.parse(saved) ?? []; } catch { /* nothing kept yet, or not ours */ }
-    if (Array.isArray(l)) for (const e of l) if (typeof e?.name === 'string' && typeof e.from === 'string' && now - e.last < KEEP) this.all.set(e.name, e);
+    if (Array.isArray(l)) for (const e of l) if (typeof e?.name === 'string' && typeof e.from === 'string') this.all.set(e.name, e);
+    this.prune(now);
+  }
+  // Out with those not heard for long: an hour for what moves, 90 days for the rest. True when any went
+  prune(now = Date.now()) {
+    const n = this.all.size;
+    for (const [k, e] of this.all) if (!(now - e.last < (mobile(e) ? MOVING : KEEP))) this.all.delete(k);
+    return this.all.size < n;
   }
   // me: one's own call sign. A digipeater gives one's own packets back: they are not kept, the place in them least of all
   hear(p, me = '', now = Date.now()) {
@@ -150,10 +167,11 @@ export class Stations {
     const e = this.all.get(name) ?? { name, n: 0, at: null, note: '' };
     this.all.delete(name);
     Object.assign(e, { from, kind: r?.kind ?? 'station', last: now, n: e.n + 1, via: via(p.path) });
-    if (r?.at) { const { note, ...at } = r.at; Object.assign(e, { at, placed: now }); }
+    if (r?.at) { const { note, ...at } = r.at; if (e.at && distance(e.at, at).km > FAR) e.moved = true; Object.assign(e, { at, placed: now }); }
     if (r?.note) e.note = r.note;
     this.all.set(name, e);
-    for (const [k, x] of this.all) if (now - x.last >= KEEP || this.all.size > MOST) this.all.delete(k);   // the oldest are first
+    this.prune(now);
+    for (const k of this.all.keys()) if (this.all.size > MOST) this.all.delete(k);   // the oldest are first
     return e;
   }
   list(by = 'last', here = null) {
