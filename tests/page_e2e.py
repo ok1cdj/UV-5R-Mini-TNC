@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as d:
         for j in jobs:
             j.communicate(timeout=100)
         sys.exit()
-    jobs = [chrome('--virtual-time-budget=20000', '--dump-dom', tag='#kept'), chrome('--virtual-time-budget=900000', '--dump-dom')]
+    jobs = [chrome('--virtual-time-budget=20000', '--dump-dom', tag='#kept'), chrome('--virtual-time-budget=900000', '--dump-dom')] + [chrome('--virtual-time-budget=900000', '--dump-dom', tag='#' + t) for t in ('fate', 'fate-v94')]
     outs = [j.communicate(timeout=200)[0] for j in jobs]
 bad = False
 for out in outs:

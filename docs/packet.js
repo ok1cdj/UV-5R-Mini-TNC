@@ -128,6 +128,15 @@ export function message(to, t, n) {
 
 export const ack = (to, no) => new TextEncoder().encode(`:${to.trim().toUpperCase().padEnd(9)}:ack${no}`);
 
+// The diagnostics' numbers from 0.94 -> { came, last, why, allowed, freq (MHz) }, or null. came: frames that came from the phone;
+// last(n): what became of number n: 'waits', 'sent', 'refused', or null when it is not known (any more)
+export function fate(d) {
+  if (d.length < 26) return null;
+  const [came, bits, why, allowed, freq] = d.slice(21);
+  const last = n => { const k = came - n; return k < 0 || k > 14 ? null : ['waits', 'sent', 'refused'][bits >> 2 * k & 3] ?? null; };
+  return { came, last, why, allowed: !!allowed, freq: (freq / 1e5).toFixed(3) };
+}
+
 // The app's diagnostics: "D 74087 162 ..." -> the numbers, or null
 export function diag(b) {
   const t = String.fromCharCode(...b);

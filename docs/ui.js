@@ -1,5 +1,5 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
-import { DATA, HARD, ack, diag, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
+import { DATA, HARD, ack, diag, fate, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
 import { Messages } from './messages.js';
 import { Stations, read, via } from './aprs.js';
 import { icon } from './symbols.js';
@@ -11,13 +11,14 @@ import { BUILD } from './build.js';
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['from', 'to', 'path', 'msgto', 'text', 'symbol', 'lme', 'lpeer', 'lpath', 'order'];   // kept in the browser; the place is in 'here', with its time
-const WAIT = 25000;                  // ms for the radio to say that a packet went out
+const WAIT = 25000;                  // ms for the radio to say that a packet went out, or that it still waits there (from 0.94)
+const LINE = 6000;                   // ms without the diagnostics asked for: ask again
 const SENT = 18;                     // the number in the diagnostics that counts transmitted frames (from 0.8)
 const SPAN = 120000;                 // ms on the tape
 const keep = { get: k => { try { return localStorage.getItem('packet.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('packet.' + k, v); } catch { /* a private window */ } } };
 
 let lang = keep.get('lang') ?? (/^(cs|sk)/.test(navigator.language) ? 'cs' : 'en');
-let name = null, base = null, waiting = [], heard = 0, sent = 0, msgno = Math.floor(Math.random() * 900) + 100, asking = false, found = null, link = null, decode = null, note = ['', false];
+let name = null, base = null, waiting = [], knows = false, passed = 0, stale = false, lastline = 0, heard = 0, sent = 0, msgno = Math.floor(Math.random() * 900) + 100, asking = false, found = null, link = null, decode = null, note = ['', false];
 const msgs = new Messages(keep.get('msgs'));
 const stations = new Stations(keep.get('stations'));
 let map = null, mapOn = !!keep.get('map'), mapComes = false, mapBad = false;
@@ -73,7 +74,7 @@ function state(n) {
   $('start').hidden = !!n;
   $('send').disabled = $('four').disabled = $('lgo').disabled = !n;
   base = null;
-  asking = false;
+  asking = knows = stale = false;
   lamps();
 }
 
@@ -190,8 +191,16 @@ function echo(p) {
   const x = p.type === 'UI' && gone.findLast(x => x.key === keyOf(p)), by = x && via(p.path);
   if (!by || by === '?' || x.w.by) return;
   x.w.by = by;
+  if (waiting.includes(x.w)) {       // so it did go out, whatever the count says; that comes later and is not for the next one
+    waiting = waiting.filter(w => w !== x.w);
+    if (!knows) base++;
+    if (!waiting.length) ask(false);
+  }
+  if (x.w.mark !== t('sent')) { mark(x.w, 'sent', 'ok'); x.w.out?.(true); }
+  x.w.li.classList.remove('no');
   x.w.li.classList.add('ok');
   label(x.w);
+  lamps();
   x.w.echoed?.(by);
 }
 function label(w) { w.li.querySelector('em').textContent = w.li.past.mark = [w.mark ?? '', w.by ? t('byDigi', w.by) : ''].filter(Boolean).join(', '); }
@@ -205,18 +214,30 @@ function hand(f, mark) {             // a frame to the radio
 }
 
 function counted(d) {
+  const f = fate(d), first = base === null;
+  lastline = Date.now();
   if (d.length <= SENT) {
     ask(false);
     settle('oldApp');
     return;
   }
-  if (base !== null)
-    for (let n = d[SENT] - base; n > 0 && waiting.length; n--) {
-      const w = waiting.shift();
-      mark(w, 'sent', 'ok');
-      w.out?.(true);
+  if (first) {
+    knows = !!f;
+    passed = f?.came ?? 0;
+    say(!f ? 'readyOld' : f.allowed ? 'readyOn' : 'readyOff', false, f?.freq);
+  } else if (f) {                    // from 0.94: each frame has its number
+    for (const w of [...waiting]) {
+      const s = f.last(w.no);
+      if (s === 'sent') finish(w, 'sent');
+      else if (s === 'refused') finish(w, 'no' + f.why);
+      else if (s === 'waits') arm(w);
     }
+  } else {                           // a count alone: * on the radio starts it from 0
+    for (let n = d[SENT] < base ? d[SENT] : d[SENT] - base; n > 0 && waiting.length; n--) finish(waiting[0], 'sent');
+  }
   base = d[SENT];
+  stale = false;
+  for (const go of fresh.splice(0)) go();
   if (!waiting.length) ask(false);
   lamps();
 }
@@ -225,29 +246,72 @@ function counted(d) {
 function ask(on) {
   if (asking === on) return;
   asking = on;
-  tnc.send(HARD, new TextEncoder().encode(on ? 'D' : 'd')).catch(() => {});
+  lastline = Date.now();
+  tnc.send(HARD, new TextEncoder().encode(on ? 'D' : 'd')).catch(() => { asking = !on; });
 }
+setInterval(() => {                  // the question or its answer got lost
+  if (!name || !asking || Date.now() - lastline < LINE) return;
+  asking = false;
+  ask(true);
+}, 1000);
 
 function mark(w, k, cls) {
   clearTimeout(w.timer);
-  w.mark = t(k);
+  w.mark = t(k in TEXTS[lang] ? k : 'no0');
   label(w);
-  w.li.classList.add(cls);
+  if (cls) w.li.classList.add(cls);
 }
 
-function expect(w, ms, k, then = () => {}) {   // the radio should say within ms that this one went out
-  waiting.push(w);
+function finish(w, k) {              // it went out ('sent'), or why not
+  waiting = waiting.filter(x => x !== w);
+  mark(w, k, k === 'sent' ? 'ok' : 'no');
+  w.out?.(k === 'sent', k);
+  if (!waiting.length) ask(false);
+  lamps();
+}
+
+function arm(w) {                    // the radio should say within w.ms that this one went out
+  clearTimeout(w.timer);
   w.timer = setTimeout(() => {
-    waiting = waiting.filter(x => x !== w);
-    mark(w, k, 'no');
-    w.out?.(false);
-    if (!waiting.length) ask(false);
-    lamps();
-    then();
-  }, ms);
+    finish(w, knows ? 'notCame' : 'notSent');
+    if (knows && !waiting.length) base = null, ask(true);     // the numbers may not agree any more: from the start
+  }, w.ms);
 }
 
-function settle(k) { for (const w of waiting.splice(0)) { mark(w, k, 'no'); w.out?.(k === 'oldApp'); } }
+// Before 0.94 the count is all there is: what went out unwatched must not be taken for the next frame
+let fresh = [];
+async function recount() {
+  if (knows || !stale) return;
+  ask(true);
+  await new Promise(done => { fresh.push(done); setTimeout(done, 3 * LINE); });
+}
+
+// A frame to the radio, watched. out(true or false, why): did the radio transmit it
+async function transmit(f, { ms = WAIT, out, echoed } = {}) {
+  const w = Object.assign(hand(f, 'sending'), { ms, out, echoed });
+  await recount();
+  if (!name) return finish(w, 'lostLink');
+  waiting.push(w);
+  w.no = ++passed;
+  lamps();
+  try { await tnc.send(DATA, f); } catch (e) {
+    if (waiting.includes(w)) finish(w, 'notWritten');
+    throw e;
+  }
+  if (!waiting.includes(w)) return;
+  mark(w, 'waits');
+  arm(w);
+  ask(true);
+}
+// One that nobody waits for: the connection in the terminal asks again by itself
+function pass(f) {
+  hand(f, '');
+  passed++;
+  stale = true;
+  tnc.send(DATA, f).catch(failed);
+}
+
+function settle(k) { for (const w of waiting.splice(0)) { mark(w, k, 'no'); w.out?.(k === 'oldApp', k); } }
 
 class Bad extends Error {}
 const need = (ok, k) => { if (!ok) throw new Bad(k); };
@@ -317,11 +381,9 @@ $('lform').onsubmit = e => {
     decode = new TextDecoder();
     let first = true;
     link = new Link({ me, peer, path, onstate: linked, ondata: b => put(shown(b)), send: f => {
-      const w = hand(f, first ? 'waits' : '');
-      if (first) expect(w, 12000, 'notConfirmed', () => put(t('noTx'), 'info'));   // does the radio transmit at all?
-      first = false;
-      tnc.send(DATA, f).catch(() => {});
-      if (waiting.length) ask(true);
+      if (!first) return pass(f);
+      first = false;                 // does the radio transmit at all?
+      transmit(f, { ms: 12000, out: (ok, why) => { if (!ok && why !== 'lostLink') put(knows ? t('noTxWhy', t(why)) : t('noTx'), 'info'); } }).catch(failed);
     } });
     say('');
     link.connect();
@@ -478,16 +540,12 @@ $('forget').onclick = async () => {
 setInterval(roll, 30000);
 
 // ---- messages
-async function air(f, out, echoed) {         // one frame, and out(true or false): did the radio transmit it
-  const w = hand(f, 'waits');
-  w.out = ok => { out(ok); chat(); };
-  w.echoed = by => { echoed?.(by); chat(); };
-  expect(w, WAIT, 'notSent');
-  await tnc.send(DATA, f);
-  if (waiting.length) ask(true);
-}
-const carry = (m, info) => frame({ to: $('to').value, from: m.me, path: list($('path').value), info });
-const post = m => air(carry(m, message(m.who, m.text, m.no)), ok => msgs.out(m, ok), by => { m.by = by; });
+const air = (f, out, echoed) => transmit(f, { out: (ok, why) => { out(ok, why); chat(); }, echoed: by => { echoed?.(by); chat(); } });
+// The path and the destination as they were when the message was written; half typed ones are not used
+const good = (k, ok) => ok($(k).value) ? $(k).value : keep.get(k) ?? $(k).defaultValue;
+const ways = () => ({ to: good('to', parseCall), path: good('path', v => list(v).length <= 8 && list(v).every(parseCall)) });
+const carry = (m, info, w = ways()) => frame({ to: w.to, from: m.me, path: list(w.path), info });
+const post = m => air(carry(m, message(m.who, m.text, m.no), m.way), (ok, why) => msgs.out(m, ok, Date.now(), why), by => { m.by = by; });
 const ANSWER = 5000;                 // ms: digipeaters still repeat the message, they would not hear the answer
 const confirming = new Map();        // a message comes from more digipeaters: one answer in 10 s
 
@@ -498,7 +556,7 @@ function confirm(m) {
 }
 
 function again(m) {
-  try { need(name && base !== null, 'waitState'); msgs.resend(m); post(m).catch(failed); } catch (e) { msgs.stop(m); failed(e); }
+  try { need(name && base !== null, 'waitState'); msgs.resend(m); m.way = ways(); post(m).catch(failed); } catch (e) { msgs.stop(m); failed(e); }
   chat();
 }
 
@@ -533,7 +591,7 @@ function chat() {
   $('talk').hidden = !talk.length;
   $('talk').replaceChildren(...talk.map(m => {
     const li = document.createElement('li'), s = document.createElement('small');
-    let says = !m.mine ? (m.acked ? t('msgWasAcked') : '') : m.state === 'sent' ? t('msgSent', m.tries) : t({ waits: 'waits', notSent: 'notSent', acked: 'msgAcked', rejected: 'msgRejected', silent: 'msgSilent' }[m.state]);
+    let says = !m.mine ? (m.acked ? t('msgWasAcked') : '') : m.state === 'sent' ? t('msgSent', m.tries) : t({ waits: 'waits', notSent: m.why && m.why in TEXTS[lang] ? m.why : 'notSent', acked: 'msgAcked', rejected: 'msgRejected', silent: 'msgSilent' }[m.state]);
     li.className = (m.mine ? 'mine' : '') + (m.state === 'acked' ? ' ok' : ['notSent', 'rejected', 'silent'].includes(m.state) ? ' no' : '');
     if (m.mine && m.by) says += ' · ' + t('byDigi', m.by);
     s.textContent = [new Date(m.at).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }), says].filter(Boolean).join(' · ');
@@ -567,6 +625,7 @@ async function send(times) {
       for (const f of ['from', 'to', 'path', 'msgto']) keep.set(f, $(f).value);
       used('mates', $('msgto').value);
       const m = msgs.write($('msgto').value, $('from').value, v, no);
+      m.way = ways();
       $('text').value = '';
       say('');
       chat();
@@ -576,11 +635,7 @@ async function send(times) {
     need(base !== null, 'waitState');
     for (const f of ['from', 'to', 'path', 'msgto', 'text', 'symbol']) keep.set(f, $(f).value);
     say('');
-    for (const f of frames) {
-      expect(hand(f, 'waits'), WAIT * times, 'notSent');
-      await tnc.send(DATA, f);
-    }
-    if (waiting.length) ask(true);
+    await Promise.all(frames.map(f => transmit(f, { ms: WAIT * times })));
   } catch (e) { failed(e); }
 }
 
@@ -592,6 +647,7 @@ $('connect').onclick = async () => {
   try {
     state(await tnc.connect());
     say('ready');
+    for (const [k, v] of [[1, 30], [2, 63], [3, 10]]) tnc.send(k, [v]).catch(() => {});     // TXDELAY, P, SLOTTIME: another program may have left its own
     ask(true);                       // once, for the count to start from
   } catch (e) {
     state(null);

@@ -42,6 +42,13 @@ assert.equal(m.state, 'rejected');
 m = s.write('OK1XYZ-9', me, 'c', 'AB', 0); s.out(m, true, 0);
 r = s.hear(got(':OK1CDJ-7 :dobre{7}AB'), me, 0);
 assert.deepEqual([r.what, r.m.text, r.m.no, m.state], ['new', 'dobre', '7', 'acked']);
+// only a whole acknowledgement is one
+for (const x of ['rejoin us at 18', 'acknowledged, thanks']) assert.equal(s.hear(got(':OK1CDJ-7 :' + x), me, 0).what, 'new');
+m = s.write('OK1XYZ-9', me, 'e', '105', 0); s.out(m, true, 0); s.hear(got(':OK1CDJ-7 :ack105}'), me, 0);
+assert.equal(m.state, 'acked');
+// not confirmed, but a digipeater repeated it
+m = s.write('OK1XYZ-9', me, 'f', 106, 0); s.out(m, false, 0, 'no1'); assert.deepEqual([m.state, m.why], ['notSent', 'no1']); s.out(m, true, 0);
+assert.equal(m.state, 'sent'); s.stop(m);
 // key 0 not pressed: never again by itself. Neither after stop, a lost radio or a new start of the page
 m = s.write('OK1XYZ-9', me, 'd', 104, 0); s.out(m, false, 0);
 assert.deepEqual([m.state, s.due(1e9).length], ['notSent', 0]);

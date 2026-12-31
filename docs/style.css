@@ -140,12 +140,13 @@ textarea { display: block; resize: vertical; font-family: var(--mono); }
 .mon h2 button { font: 700 1rem Roboto, "Noto Sans", system-ui, sans-serif; min-height: 2.4rem; padding: 0 .9rem; }
 .empty { color: var(--soft); }
 #log { max-height: max(16rem, calc(100dvh - 21rem)); list-style: none; margin: 0; padding: 0; background: var(--sheet); border-radius: .6rem; overflow: hidden auto; font: .88rem/1.45 var(--mono); }
-#log li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 .7rem; padding: .5rem .8rem; border-left: 5px solid var(--way); overflow-wrap: anywhere; }
+#log li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .7rem; padding: .5rem .8rem; border-left: 5px solid var(--way); overflow-wrap: anywhere; }
 #log li + li { border-top: 1px solid var(--case); }
 #log time { color: var(--soft); font-variant-numeric: tabular-nums; }
 #log b { color: var(--way); }
 #log p { grid-column: 1 / -1; white-space: pre-wrap; }
-#log em { font-style: normal; color: var(--soft); }
+#log em { grid-column: 2; font-style: normal; color: var(--soft); }
+#log em:empty { display: none; }
 #log .ok em { color: var(--rx); } #log .no em { color: var(--bad); }
 .rx { --way: var(--rx); } .tx { --way: var(--tx); }
 

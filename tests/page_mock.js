@@ -27,8 +27,13 @@ const bbs = new Link({ me: 'OK0NAG-1', peer: 'OK1CDJ', send: f => setTimeout(() 
   onstate: s => s === 'up' && bbs.write(E(HELLO)),
   ondata: b => { line += new TextDecoder().decode(b); if (line.endsWith('\r')) { const t = line.trim(); line = ''; if (t === 'b') bbs.close(); else bbs.write(E(t === 'l' ? LIST : `<i>${t}</i> `.repeat(20) + '\r')); } } });
 const air = f => { sent++; if (lost()) return; const p = P.parse(f); if (p.to !== 'OK0NAG-1') return; if (bbs.state === 'off' && p.type === 'SABM') bbs.state = 'connecting'; bbs.receive(p); };
-const tx = { writeValueWithoutResponse: async b => { longest = Math.max(longest, b.length); for (const f of k.feed(b)) { if (f.cmd === 6) { if (f.data[0] === 73) asked.push(new TextDecoder().decode(f.data)); else on = f.data[0] === 68; } else if (allow) setTimeout(() => air(f.data), 1500); } } };
-setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent].join(' ')))), 2000);
+const tx = { writeValueWithoutResponse: async b => { longest = Math.max(longest, b.length); for (const f of k.feed(b)) { if (f.cmd === 6) { if (f.data[0] === 73) asked.push(new TextDecoder().decode(f.data)); else on = f.data[0] === 68; } else if (f.cmd) params.push([f.cmd, f.data[0]]); else if (v94) take(f.data); else if (allow) setTimeout(() => air(f.data), 1500); } } };
+// the app from 0.94: it numbers the frames and tells what became of each; busy: they wait in it. broken: a write fails
+const v94 = location.hash.includes('v94'), params = [], fates = [];
+let busy = false, broken = false, why = 0;
+const take = f => { const n = fates.push(allow ? 0 : 2) - 1; if (!allow) why = 1; else setTimeout(function go() { if (busy) return setTimeout(go, 500); fates[n] = 1; air(f); }, 1500); };
+const write = tx.writeValueWithoutResponse; tx.writeValueWithoutResponse = async b => { if (broken) throw new Error('GATT'); return write(b); };
+setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent, ...(v94 ? [0, 0, fates.length, fates.slice(-15).reduce((a, x) => a * 4 + x, 0), why, +allow, 14480000] : [])].join(' ')))), 2000);
 dev.name = 'UV5R TNC';
 dev.gatt = { connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async u => u.startsWith('00000002') ? tx : rx }) }), disconnect: () => dev.dispatchEvent(new Event('gattserverdisconnected')) };
 Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dev } });
@@ -46,6 +51,44 @@ if (location.hash.includes('kept')) {
   is('the place kept, asked for in one spot only', $('place').value === '50.08354, 14.42211' && $('here').hidden && $('locate').textContent === 'Zjistit znovu' && $('found').textContent.includes('±12 m') && !asks, $('found').textContent);
   is('the path kept, as a preset', $('pathpick').value === 'WIDE1-1,WIDE2-1' && $('pathrow').hidden, $('pathpick').value);
   is('build at the foot', /^build (nezveřejněná verze|[0-9a-f]{7,} · \d{4}-\d\d-\d\d \d\d:\d\d UTC)$/.test($('build').textContent), $('build').textContent);
+  is('no errors', !errs.length, errs.join('; '));
+  end();
+} else if (location.hash.includes('fate')) {      // what became of a packet, with the app 0.93 and with 0.94 (#fate-v94)
+  const send = async (text, ms) => { $('text').value = text; $('send').click(); await z(ms); }, told = () => $('note').textContent;
+  $('from').value = 'OK1CDJ-7'; $('text').value = 'x'; $('connect').click(); await z(3000);
+  is('told what to do before transmitting', v94 ? told().includes('144.800') && told().includes('klávesou 0') : told().includes('VFO') && told().includes('zmáčkni 0'), told());
+  is('the channel parameters of the page', params.join('|') === '1,30|2,63|3,10', params.join('|'));
+  await send('prvni', 6000);
+  is('refused: ' + (v94 ? 'told at once, and why' : 'not known yet'), v94 ? marks()[0] === 'nevysláno: zmáčkni na rádiu 0' : marks()[0] === 'čeká v rádiu', marks()[0]);
+  if (!v94) await z(25000);
+  is('the lamp off', !lit('tx') && !on);
+  allow = true; await send('druhy', 7000);
+  is('the next one transmitted, the first stays refused', marks()[0] === 'odvysíláno' && marks()[1].startsWith(v94 ? 'nevysláno' : 'nepotvrzeno: na rádiu musí být zdroj VFO'), marks().join('|'));
+  sent = 0; await send('po hvezdicce', 7000);
+  is('* on the radio: still seen', marks()[0] === 'odvysíláno', marks()[0]);
+  if (v94) {
+    busy = true; await send('plny kanal', 60000);
+    is('a busy channel: waits as long as the radio has it', marks()[0] === 'čeká v rádiu' && lit('tx'), marks()[0]);
+    busy = false; await z(6000);
+    is('and then transmitted', marks()[0] === 'odvysíláno' && !lit('tx'), marks()[0]);
+  }
+  // the connection's frames are not watched: they must not count for the next packet
+  n = 0; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(40000);
+  is('connected', lit('con'), screen()); $('line').value = 'l'; $('lsend').click(); await z(40000); $('line').value = 'b'; $('lsend').click(); await z(60000);
+  is('closed', !lit('con')); const rows = marks().length; allow = false; await send('odmitnuty', 9000);
+  is('refused after a connection: not taken for transmitted', marks().length === rows + 1 && marks()[0] !== 'odvysíláno', marks()[0]); await z(30000);
+  // a digipeater is better proof than the count
+  allow = true; await send('zopakovany', 300);
+  note(P.kiss(0, (() => { const f = P.frame({ from: 'OK1CDJ-7', to: $('to').value, path: ['OK0DBF-1'], info: E('>zopakovany') }); f[20] |= 0x80; return f; })())); await z(100);
+  is('repeated by a digipeater: transmitted, before the count says so', marks()[0] === 'odvysíláno, zopakoval OK0DBF-1', marks()[0]); await z(8000);
+  await send('dalsi', 7000); is('and the next one on its own', marks()[0] === 'odvysíláno', marks()[0]);
+  // a half typed path does not stop a message
+  $('path').value = 'WIDE1-1'; $('path').dispatchEvent(new Event('change')); pick('message'); $('msgto').value = 'OK1XYZ-9'; await send('ahoj', 8000);
+  $('path').value = 'WIDE1-'; await z(33000);
+  is('repeated with the path it had', $('log').querySelectorAll('.tx b')[0].textContent.endsWith(',WIDE1-1') && $('talk').textContent.includes('2× ze 4'), $('log').querySelector('.tx b').textContent + $('talk').textContent);
+  $('path').value = ''; pick('status');
+  broken = true; await send('chyba', 2000);
+  is('a failed write: told, and the link ended', marks()[0] !== 'čeká v rádiu' && !lit('bt') && !lit('tx'), marks()[0]);
   is('no errors', !errs.length, errs.join('; '));
   end();
 } else if (!location.hash.includes('idle')) {

@@ -17,7 +17,7 @@ export class Messages {
     const x = r?.message;
     me = me.trim().toUpperCase();
     if (!x || !me || x.to !== me || r.from === me) return null;
-    const a = /^(ack|rej)([A-Za-z0-9]{1,5})/.exec(x.text);
+    const a = /^(ack|rej)([A-Za-z0-9]{1,5})(?:\}[A-Za-z0-9]{0,2})?\s*$/.exec(x.text);     // the whole of it: "rejoin us" is a message
     if (a && !x.no) return this.answer(r.from, me, a[2], a[1] === 'ack' ? 'acked' : 'rejected');
     if (x.ack) this.answer(r.from, me, x.ack, 'acked');       // an answer that came with a message
     const old = this.all.find(m => !m.mine && m.who === r.from && m.me === me && m.no === x.no && m.text === x.text && now - m.at < (x.no ? SAME : COPY));
@@ -38,10 +38,11 @@ export class Messages {
   write(who, me, text, no, now = Date.now()) {
     return this.add({ who: who.trim().toUpperCase(), me: me.trim().toUpperCase(), mine: true, text, no: String(no), at: now, state: 'waits', tries: 1, next: null });
   }
-  // The radio transmitted it, or did not. An answer may have been quicker
-  out(m, ok, now = Date.now()) {
-    if (m.state !== 'waits') return;
+  // The radio transmitted it, or did not (why: a key of texts.js). An answer may have been quicker; a digipeater may prove a lost one sent
+  out(m, ok, now = Date.now(), why = '') {
+    if (m.state !== 'waits' && !(ok && m.state === 'notSent')) return;
     m.state = ok ? 'sent' : 'notSent';
+    m.why = why;
     m.next = ok ? now + (AGAIN[m.tries - 1] ?? AGAIN[0]) : null;
   }
   // The ones to transmit once more now

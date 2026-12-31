@@ -1,7 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Kiss, diag, frame, head, kiss, message, parse, parseCall, parsePlace, position, status, text } from '../docs/packet.js';
+import { Kiss, diag, fate, frame, head, kiss, message, parse, parseCall, parsePlace, position, status, text } from '../docs/packet.js';
 
 const all = Uint8Array.from({ length: 256 }, (_, i) => i);
 for (const size of [1, 7, 20, 600]) {            // any pieces
@@ -32,6 +32,10 @@ assert.throws(() => message('OK1XYZ', 'x'.repeat(68), 1));
 assert.equal(text(Uint8Array.from([0xE9, 1])), 'é<01>');
 assert.deepEqual(diag(new TextEncoder().encode('D 1 22 3')), [1, 22, 3]);
 assert.equal(diag(new TextEncoder().encode('Dx')), null);
+const old = Array(21).fill(1), x = fate([...old, 5, 0b010010, 1, 1, 14480000]);      // 5 came: the last refused, the one before waits, before it sent
+assert.equal(fate(old), null);
+assert.deepEqual([6, 5, 4, 3, 2, -11].map(x.last), [null, 'refused', 'waits', 'sent', 'waits', null]);
+assert.deepEqual([x.came, x.why, x.allowed, x.freq], [5, 1, true, '144.800']);
 if (process.argv[2]) {                          // a folder with kiss_send.py: the same frame but for the C bit, from another implementation
   const hex = execFileSync('python3', ['-B', '-c', `import sys;sys.path.insert(0,sys.argv[1]);from kiss_send import ui_frame;print(ui_frame('OK1CDJ-7','APZUV5','WIDE1-1',b'>ahoj').hex())`, process.argv[2]], { encoding: 'utf8' }).trim();
   const g = f.slice(); g[6] &= 0x7F;

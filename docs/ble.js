@@ -2,6 +2,7 @@
 // The KISS service of github.com/hessu/aprs-specs, BLE-KISS-API.md
 import { Kiss, kiss } from './packet.js';
 
+const WRITE = 10000;                 // ms
 const id = n => `0000000${n}-ba2a-46c9-ae49-01b0961f68bb`;
 
 export class Tnc {
@@ -35,13 +36,24 @@ export class Tnc {
 
   disconnect() { if (this.dev) this.dev.gatt.disconnect(); }
 
+  // One piece. A write that never ends would hold every later frame
+  async write(b) {
+    let timer;
+    try {
+      await Promise.race([this.tx.writeValueWithoutResponse(b), new Promise((_, no) => { timer = setTimeout(() => no(new Error('Bluetooth: no answer to a write')), WRITE); })]);
+    } finally { clearTimeout(timer); }
+  }
+
   // Pieces of 20 bytes, frames never mixed. Without an answer: the radio may skip events, and each answer would cost up to 1.8 s
   send(cmd, data) {
     const run = async () => {
       const b = kiss(cmd, data);
       for (let i = 0; i < b.length; i += 20) {
         if (!this.tx) throw new Error('not connected');
-        await this.tx.writeValueWithoutResponse(b.slice(i, i + 20));
+        try { await this.write(b.slice(i, i + 20)); } catch (e) {
+          this.disconnect();         // the radio may have a part of the frame, and the next frame's start would end it there and send it
+          throw e;
+        }
       }
     };
     const p = this.q.then(run);
