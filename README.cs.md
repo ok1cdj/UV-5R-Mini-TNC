@@ -40,6 +40,7 @@ Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25
 | SOFT TNC 0.93 na Open UV-5R Mini 1.0.28, připojené Bluetooth, v menu rádia *BLUETOOTH* zapnuté | 61 z 64 |
 | SOFT TNC 0.93 na SQ3A Edition 2.2.9b, totéž, dvě série | 52 a 60 z 64 |
 | SOFT TNC 0.94 na SQ3A Edition 2.4.0, totéž, dvě série | 55 a 56 z 64 |
+| SOFT TNC 0.94 na Open UV-5R Mini 1.0.29b, totéž | 55 z 64 |
 | SOFT TNC 0.8 na SQ3A Edition 2.2.9b, připojené Bluetooth | 57 z 64 |
 | SOFT TNC 0.92 na 1.0.28, v menu *BLUETOOTH* zapnuté | 39 z 64 |
 | SOFT TNC 0.92 na 1.0.28, v menu *BLUETOOTH* vypnuté | 55 z 64 |
@@ -62,7 +63,7 @@ Rádio ten den, s prvními 17 pakety.
 - Službě WXNOW v síti APRS došla zpráva, potvrdila ji a její odpověď dorazila.
 - Pro vysílání to bylo slabé místo: ze 17 vysílání se přes převaděč vrátila dvě a dvě další zprávy zůstaly bez potvrzení.
 
-**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a 2.4.0 a s Open UV-5R Mini 1.0.28. Verze 0.94 je vyzkoušená jen na SQ3A Edition 2.4.0: příjem, vysílání ze stránky na 144,800 s VFO naladěným jinam a nastavení kmitočtu ze stránky. Nevyzkoušené je rádio NRF a 0.94 na Open UV-5R Mini, pro které je jen přeložená. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a 2.4.0 a s Open UV-5R Mini 1.0.28 a 1.0.29b. Verze 0.94 je vyzkoušená na SQ3A Edition 2.4.0 (příjem, vysílání ze stránky na 144,800 s VFO naladěným jinam, nastavení kmitočtu ze stránky) a na Open UV-5R Mini 1.0.29b (příjem, vysílání ze stránky). Nevyzkoušené je rádio NRF. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
 
 S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
 

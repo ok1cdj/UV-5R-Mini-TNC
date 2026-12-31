@@ -41,6 +41,7 @@ Other apps receive with the FSK modem inside the radio chip, which was not made 
 | SOFT TNC 0.93 on Open UV-5R Mini 1.0.28, Bluetooth connected, *BLUETOOTH* in the radio's menu on | 61 of 64 |
 | SOFT TNC 0.93 on SQ3A Edition 2.2.9b, the same, two runs | 52 and 60 of 64 |
 | SOFT TNC 0.94 on SQ3A Edition 2.4.0, the same, two runs | 55 and 56 of 64 |
+| SOFT TNC 0.94 on Open UV-5R Mini 1.0.29b, the same | 55 of 64 |
 | SOFT TNC 0.8 on SQ3A Edition 2.2.9b, Bluetooth connected | 57 of 64 |
 | SOFT TNC 0.92 on 1.0.28, *BLUETOOTH* in the menu on | 39 of 64 |
 | SOFT TNC 0.92 on 1.0.28, *BLUETOOTH* in the menu off | 55 of 64 |
@@ -63,7 +64,7 @@ On 2026-12-29, outdoors on 144.800 MHz: 0.93 on Open UV-5R Mini 1.0.28, the web 
 - A message to the APRS service WXNOW was acknowledged, and its answer arrived.
 - It was a weak spot for transmitting: 2 of 17 transmissions were heard back from a digipeater, and two other messages got no acknowledgement.
 
-**This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and 2.4.0 and with Open UV-5R Mini 1.0.28. 0.94 was tried on SQ3A Edition 2.4.0 only: receiving, transmitting from the web page on 144.800 with the VFO elsewhere, and setting the frequency from the page. Not tried: an NRF radio, and 0.94 on Open UV-5R Mini, for which it was only compiled.
+**This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and 2.4.0 and with Open UV-5R Mini 1.0.28 and 1.0.29b. 0.94 was tried on SQ3A Edition 2.4.0 (receiving, transmitting from the web page on 144.800 with the VFO elsewhere, setting the frequency from the page) and on Open UV-5R Mini 1.0.29b (receiving, transmitting from the web page). Not tried: an NRF radio.
 The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
