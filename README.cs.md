@@ -39,6 +39,7 @@ Jiné appky přijímají FSK modemem uvnitř rádiového čipu, který pro AX.25
 | --- | --- |
 | SOFT TNC 0.93 na Open UV-5R Mini 1.0.28, připojené Bluetooth, v menu rádia *BLUETOOTH* zapnuté | 61 z 64 |
 | SOFT TNC 0.93 na SQ3A Edition 2.2.9b, totéž, dvě série | 52 a 60 z 64 |
+| SOFT TNC 0.94 na SQ3A Edition 2.4.0, totéž, dvě série | 55 a 56 z 64 |
 | SOFT TNC 0.8 na SQ3A Edition 2.2.9b, připojené Bluetooth | 57 z 64 |
 | SOFT TNC 0.92 na 1.0.28, v menu *BLUETOOTH* zapnuté | 39 z 64 |
 | SOFT TNC 0.92 na 1.0.28, v menu *BLUETOOTH* vypnuté | 55 z 64 |
@@ -61,14 +62,14 @@ Rádio ten den, s prvními 17 pakety.
 - Službě WXNOW v síti APRS došla zpráva, potvrdila ji a její odpověď dorazila.
 - Pro vysílání to bylo slabé místo: ze 17 vysílání se přes převaděč vrátila dvě a dvě další zprávy zůstaly bez potvrzení.
 
-**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a s Open UV-5R Mini 1.0.28. Nevyzkoušené je rádio NRF a vysílání verze 0.93 na SQ3A Edition. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a 2.4.0 a s Open UV-5R Mini 1.0.28. Verze 0.94 je vyzkoušená jen na SQ3A Edition 2.4.0: příjem, vysílání ze stránky na 144,800 s VFO naladěným jinam a nastavení kmitočtu ze stránky. Nevyzkoušené je rádio NRF a 0.94 na Open UV-5R Mini, pro které je jen přeložená. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
 
 S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
 
 ## Použití
 
 1. Otevřete stránku Apps firmwaru, který máte v rádiu, s předvyplněným repozitářem: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** nebo **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. Stiskněte Add, připojte
-   rádio a nainstalujte SOFT TNC. Na stránce Open UV-5R Mini ji vyhledejte, je i v jejím katalogu. Když tam je ještě 0.92, klepněte na řádek (ne na Install) a pro 0.93 vyberte v *Source*
+   rádio a nainstalujte SOFT TNC. Na stránce Open UV-5R Mini ji vyhledejte, je i v jejím katalogu. Když tam je ještě 0.93, klepněte na řádek (ne na Install) a pro 0.94 vyberte v *Source*
    `ok1cdj/UV-5R-Mini-TNC`. Ručně totéž: vložte `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
    29. 12. 2026 měla stránka SQ3A soubory pro překlad appek pro 2.2.9b, ale pro 2.3.4 až 2.3.8 na serveru chyběly a instalace končí chybou `404`. Opravit to jde jen na té stránce,
    v rádiu se nic nezmění.
@@ -78,8 +79,13 @@ S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajt�
 3. Otevřete [webovou appku](https://uv5r-tnc.ok1cdj.com/) a připojte se k `UV5R TNC`. Nic se nepáruje. V Chromu na Linuxu nejdřív zapněte
    `chrome://flags/#enable-experimental-web-platform-features`.
 
-**Vysílání:** zdroj musí být VFO (šipky) a přes Bluetooth je potřeba zmáčknout 0, po každém otevření appky znovu, protože se může připojit kdokoli v dosahu. Rádio vysílá na
-kmitočtu svého VFO, jakmile je kanál volný.
+**Vysílání z telefonu a ze stránky:** zmáčkněte v rádiu 0, po každém otevření appky znovu, protože se může připojit kdokoli v dosahu. Rádio vysílá na kmitočtu, který poslouchá
+(APRS 144,800 MHz, VFO, nebo zadaný), jakmile je kanál volný. Výkon je ten, který je nastavený u VFO. Když paket neodejde, stránka napíše proč.
+Verze 0.93 a starší vysílají jen se zdrojem VFO: nalaďte VFO na 144,800 bez odskoku a tónu, v appce ho vyberte šipkou a pak zmáčkněte 0.
+
+**Kmitočet z programu** (od 0.94). Program, který umí nastavit kmitočet přes KISS (příkaz `0xEA`), může rádio přeladit; na displeji je pak `SET`. Pro vysílání tam zmáčkněte znovu 0.
+Po odpojení, nebo šipkou, se vrátí kmitočet zvolený v rádiu. S programem někoho jiného to vyzkoušené není.
+Na stránce jsou předvolby APRS EU (144.800), APRS USA (144.390) a ISS (145.825). Vlastní přidáte tlačítkem *Uložit…*; zůstanou jen v prohlížeči.
 
 **Poloha.** Na stránce v záložce APRS zvolte Polohu a pak *Zjistit polohu*, nebo ji napište. Dokud nestisknete Vyslat, nic se neodešle; potom je veřejná i s vaší značkou.
 Prohlížeč si polohu pamatuje pro příště, vymazáním pole ji zapomene. Před vysláním z jiného místa ji zjistěte znovu.
@@ -94,7 +100,7 @@ u stanice otevře konverzaci: zpráva se vysílá nejvýš čtyřikrát, dokud j
 
 1. Připojte programovací kabel (konektor K1) a otevřete SOFT TNC. Bluetooth k tomu potřeba není.
 2. V programu zvolte sériový KISS TNC na portu kabelu (`COM5`, `/dev/ttyUSB0`), 115200 Bd, 8N1, port KISS 0.
-3. Pro vysílání musí být zdroj VFO. Klávesa 0 platí jen pro Bluetooth.
+3. Pro vysílání po kabelu musí být zdroj VFO (šipky). Klávesa 0 platí jen pro Bluetooth.
 
 Nejdřív zavřete kartu App builderu a další stránky, které kabel používají. Příjem i vysílání po kabelu jsou vyzkoušené zkušebními skripty na Linuxu, s programem pro APRS
 nebo paket rádio zatím ne.
@@ -106,7 +112,7 @@ nebo paket rádio zatím ne.
 | nahoru, dolů | poslouchá na kmitočtu APRS (144,800 MHz), VFO, nebo na zadaném |
 | šest číslic | kmitočet v kHz |
 | V/M | zapne a vypne Bluetooth, pamatuje si to |
-| 0 | povolí a zakáže vysílání z telefonu a ze stránky: `BT+` |
+| 0 | povolí a zakáže vysílání z telefonu a ze stránky: na chvíli ukáže kmitočet, pak `BT+` |
 | MENU | filtry příjmu STD nebo FLAT; `+` s opravou jednotlivých bitů |
 | `*` | smaže výpis a počítadla |
 | A/B | zvuk z procesoru, nebo z [připájeného drátu](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md), pokud ho rádio má |

@@ -1,5 +1,5 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
-import { DATA, HARD, ack, diag, fate, frame, head, message, parse, parseCall, parsePlace, position, status, text } from './packet.js';
+import { DATA, HARD, ack, diag, fate, frame, head, message, parse, parseCall, parseFreq, parsePlace, parsePresets, position, status, text, tune } from './packet.js';
 import { Messages } from './messages.js';
 import { Stations, read, via } from './aprs.js';
 import { icon } from './symbols.js';
@@ -22,6 +22,11 @@ let name = null, base = null, waiting = [], knows = false, passed = 0, stale = f
 const msgs = new Messages(keep.get('msgs'));
 const stations = new Stations(keep.get('stations'));
 let map = null, mapOn = !!keep.get('map'), mapComes = false, mapBad = false;
+let tuning = null;                    // { hz, till }: asked of the radio, not confirmed yet; hz null: back to its own
+let tunedTo = 0;                      // Hz the radio last said, 0: nothing yet
+const PRESETS = [{ n: 'APRS EU', hz: 144.8e6 }, { n: 'APRS USA', hz: 144.39e6 }, { n: 'ISS', hz: 145.825e6 }];
+let own = parsePresets(keep.get('freqs'));    // the user's
+let naming = 0;                       // Hz that waits for its name
 let bars = [];                       // { at, ms, tx }
 const t = (k, ...a) => TEXTS[lang][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 
@@ -75,6 +80,10 @@ function state(n) {
   $('send').disabled = $('four').disabled = $('lgo').disabled = !n;
   base = null;
   asking = knows = stale = false;
+  $('dial').hidden = true;
+  tuning = null;
+  tunedTo = 0;
+  presets();
   lamps();
 }
 
@@ -83,6 +92,9 @@ function speak() {
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   $('language').textContent = t('other');
   $('connect').textContent = t(name ? 'disconnect' : 'connect');
+  $('presets').setAttribute('aria-label', t('presets'));
+  if (naming) $('namefor').textContent = t('nameFor', mhz(naming));
+  presets();
   $('tape').setAttribute('aria-label', t('tapeLabel'));
   $('line').setAttribute('aria-label', t('line'));
   $('line').placeholder = t('line');
@@ -238,7 +250,8 @@ function counted(d) {
   base = d[SENT];
   stale = false;
   for (const go of fresh.splice(0)) go();
-  if (!waiting.length) ask(false);
+  if (f) tuned(f);
+  if (!waiting.length && !tuning) ask(false);
   lamps();
 }
 
@@ -277,6 +290,80 @@ function arm(w) {                    // the radio should say within w.ms that th
     if (knows && !waiting.length) base = null, ask(true);     // the numbers may not agree any more: from the start
   }, w.ms);
 }
+
+// The frequency (from 0.94). The radio reads nothing after the command before it is there, so the diagnostics asked for behind it tell the new one
+function tuned(f) {
+  $('dial').hidden = false;
+  if (tunedTo !== f.hz) {             // else what is typed there stays
+    tunedTo = f.hz;
+    $('mhz').value = mhz(f.hz);
+    presets();
+  }
+  if (!tuning) return;
+  if (tuning.hz === null ? f.hz === tuning.was : f.hz !== tuning.hz) {
+    if (Date.now() < tuning.till) return;
+    if (tuning.hz !== null) { tuning = null; return say('notTuned', true); }
+  }
+  tuning = null;
+  say(f.allowed ? 'readyOn' : 'readyOff', false, f.freq);
+}
+function retune(hz) {
+  if (!name || !knows || base === null) return say('waitState', true);
+  tuning = { hz, was: tunedTo, till: Date.now() + (hz === null ? 5000 : 15000) };     // packets waiting there go out first, 10 s at most
+  say('tuning');
+  tnc.send(HARD, tune(hz)).catch(failed);
+  asking = false;                    // asked anew, behind the command
+  ask(true);
+}
+$('tune').onsubmit = e => {
+  e.preventDefault();
+  const hz = parseFreq($('mhz').value);
+  $('mhz').blur();
+  if (hz) retune(hz); else say('badFreq', true);
+};
+$('untune').onclick = () => retune(null);
+
+const mhz = hz => (hz / 1e6).toFixed(5).replace(/0{1,2}$/, '');
+function presets() {
+  $('presets').replaceChildren(...[...PRESETS, ...own].map((p, i) => {
+    const box = document.createElement('span'), go = document.createElement('button'), b = document.createElement('b');
+    go.type = 'button';
+    b.textContent = p.n;
+    go.append(b, mhz(p.hz));
+    go.setAttribute('aria-pressed', p.hz === tunedTo);
+    go.onclick = () => { $('mhz').value = mhz(p.hz); retune(p.hz); };
+    box.append(go);
+    if (i >= PRESETS.length) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '×';
+      x.setAttribute('aria-label', t('forget', p.n));
+      x.title = t('forget', p.n);
+      x.onclick = () => { own = own.filter(o => o !== p); keepOwn(); };
+      box.append(x);
+    }
+    return box;
+  }));
+}
+function keepOwn() { keep.set('freqs', JSON.stringify(own)); presets(); }
+function nameIt(hz) {                 // 0: no more
+  naming = hz;
+  $('naming').hidden = !hz;
+  if (!hz) return;
+  $('namefor').textContent = t('nameFor', mhz(hz));
+  $('fname').value = own.find(o => o.hz === hz)?.n ?? '';
+  $('fname').focus();
+}
+$('store').onclick = () => { const hz = parseFreq($('mhz').value); if (hz) nameIt(hz); else say('badFreq', true); };
+$('unstore').onclick = () => nameIt(0);
+$('naming').onsubmit = e => {
+  e.preventDefault();
+  const n = $('fname').value.trim(), old = own.find(o => o.hz === naming);
+  if (!n) return;
+  if (old) old.n = n; else own = [...own, { n, hz: naming }].slice(-20);     // one name for a frequency
+  keepOwn();
+  nameIt(0);
+};
 
 // Before 0.94 the count is all there is: what went out unwatched must not be taken for the next frame
 let fresh = [];

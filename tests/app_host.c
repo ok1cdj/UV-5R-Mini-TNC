@@ -29,6 +29,7 @@
 
 #define DAC_HOST                     /* the registers of the DAC input are words here */
 #include <stdint.h>
+#include <stdbool.h>
 static volatile uint32_t r_adc, r_mux = 0x73u << 24 | 5u, r_con1 = 0x266E739Cu, r_pll = 1u << 18 | 3u, r_wla4 = 1u << 6, r_wla25 = 1u;
 static uint8_t r_p33 = 0x41;
 #define DAC_ADC   r_adc
@@ -41,7 +42,11 @@ static uint8_t r_p33 = 0x41;
 static uint32_t clock_n;
 #define DAC_P33()    r_p33
 #define DAC_P33_SET(v) (r_p33 = (v))
+static bool no_mem;
+static void *app_malloc(size_t n) { return no_mem ? 0 : malloc(n); }
+#define malloc app_malloc
 #include "../softtnc/softtnc.c"
+#undef malloc
 #include "app/scratch.h"
 
 #ifndef M_PI
@@ -83,6 +88,8 @@ static const char *tx_refuse;
 static uint8_t tx_lv[1 << 16];
 static uint32_t tx_n, tx_count;
 static uint16_t reg2b_tx;
+static Vfo_t tx_vfo;                  /* gVfo while the radio was keyed, and while it was asked */
+static uint32_t asked_f, end_f, probe_vfo_f;
 void BK4819_WriteRegister(uint8_t r, uint16_t v)
 {
 	if (r == 0x2B)
@@ -92,7 +99,7 @@ void BK4819_WriteRegister(uint8_t r, uint16_t v)
 		clock_n += WIRE_RATE / 1200u;
 	}
 }
-const char *RADIO_TxRefusal(void) { return tx_refuse; }
+const char *RADIO_TxRefusal(void) { asked_f = gVfo.freq; return tx_refuse; }
 bool RADIO_StartTx(void)
 {
 	if (tx_refuse)
@@ -100,14 +107,15 @@ bool RADIO_StartTx(void)
 	transmitting = true;
 	probing = false;                  /* as radio.c: the probe ends */
 	reg2b_tx = reg2b;
+	tx_vfo = gVfo;
 	tx_count++;
 	return true;
 }
 bool RADIO_TxTone(uint8_t code, bool monitor) { tone_monitor = monitor; tone_on = transmitting && code == 17; return tone_on; }
 void RADIO_TxToneOff(void) { tone_on = false; }
-void RADIO_EndTx(void) { transmitting = tone_on = false; }
+void RADIO_EndTx(void) { transmitting = tone_on = false; end_f = gVfo.freq; }
 void SYSTEM_WatchdogClear(void) {}
-void RADIO_ProbeBegin(void) { probing = true; }
+void RADIO_ProbeBegin(void) { probing = true; probe_vfo_f = gVfo.freq; }
 void RADIO_ProbeListen(uint32_t f) { probe_listen_f = f; reg2b = 0x0011u; }   /* as a retune would: the filters as the radio has them */
 void RADIO_ProbeEnd(void) { probing = false; probe_listen_f = 0; }
 void *APP_Malloc(size_t n) { return malloc(n); }
@@ -133,13 +141,13 @@ static void io_stop(void) { streaming = false; ring_p = 0; }
 BtLeStats_t gBtLe;
 /* the phone: the controller's calls, a few packets a connection event */
 #define HANDLE 0x0040u
-enum { H_TO = 6, H_FROM = 8, H_CCCD = 9 };   /* as softtnc_ble.c's */
+enum { H_TO = 6, H_SAYS = 7, H_FROM = 9, H_CCCD = 10 };   /* as softtnc_ble.c's */
 BtRaw_t gBtRaw;
 static uint8_t scratch[SCRATCH_LEN], air[8][32], air_len[8], reply[32], phone[1 << 16];
 static unsigned held_p, reply_n, notified;
 static uint32_t phone_n;
 static uint16_t want_lo, want_hi, want_lat, want_to;   /* the connection parameters asked for */
-static bool advertising, linked, no_bt;
+static bool advertising, linked, no_bt, old_from;
 static uint32_t con_ms;              /* a connection event this often, two packets each (as measured with SSTV); 0: none by itself */
 uint8_t *SCRATCH_Get(uint32_t *len) { *len = sizeof scratch; return scratch; }
 bool BT_Raw(bool on)                 /* its start may turn channel 15's other sources on again: the DAC input has to come after it */
@@ -189,7 +197,7 @@ static void con_event(unsigned most)
 		const uint8_t *q = air[i] + 8;
 		unsigned n = air_len[i] - 8u;
 		if (air[i][6] == 4 && q[0] == 0x1B) {
-			CHECK(q[1] == H_FROM && n <= 23, "notification");
+			CHECK(q[1] == (old_from ? 8 : H_FROM) && n <= 23, "notification");
 			notified++;
 			memcpy(phone + phone_n, q + 3, n - 3u);
 			phone_n += n - 3u;
@@ -716,7 +724,7 @@ int main(int argc, char **argv)
 		/* the source is APRS: refused */
 		host_kiss(0x00, out, out_n);
 		noise_ms(200);
-		CHECK(tx_count == 0 && s_den == 1 && s_note && !strcmp(s_note, "TX: SOURCE VFO ONLY"), "APRS source: refused (%s)",
+		CHECK(tx_count == 0 && s_den == 1 && s_note && !strcmp(s_note, "CABLE TX: VFO ONLY"), "APRS source: refused (%s)",
 		      s_note ? s_note : "");
 
 		/* VFO, FLAT on, TXDELAY 300 ms, slot 50 ms */
@@ -1135,9 +1143,12 @@ int main(int argc, char **argv)
 		ASK(0x08, 4, 0, H_CCCD, 0, 0x03, 0x28);
 		CHECK(reply_n == 23 && reply[2] == 5 && reply[4] == 0x0C && reply[5] == H_TO && reply[19] == 2, "written to: with an answer and without");
 		ASK(0x08, 6, 0, H_CCCD, 0, 0x03, 0x28);
-		CHECK(reply_n == 23 && reply[2] == 7 && reply[4] == 0x12 && reply[5] == H_FROM && reply[19] == 3, "from the TNC: notify, read");
+		CHECK(reply_n == 23 && reply[2] == 8 && reply[4] == 0x12 && reply[5] == H_FROM && reply[19] == 3, "from the TNC: notify, read");
 		ASK(0x04, H_CCCD, 0, H_CCCD, 0);               SAYS(0x05, 1, H_CCCD, 0, 0x02, 0x29);
 		ASK(0x0A, H_FROM, 0);                          SAYS(0x0B);
+		ASK(0x0A, H_SAYS, 0);
+		CHECK(reply_n == 19 && !memcmp(reply, "\x0BWrite KISS data:01", 19), "says that it sets the frequency");
+		ASK(0x04, H_SAYS, 0, H_SAYS, 0);               SAYS(0x05, 1, H_SAYS, 0, 0x01, 0x29);
 		ASK(0x0A, H_TO, 0);                            SAYS(0x01, 0x0A, H_TO, 0, 0x02);
 		play(text, text_n, 30, 4);
 		noise_ms(100);
@@ -1278,21 +1289,21 @@ int main(int argc, char **argv)
 		CHECK(!want_lo && BLE_Interval() == 510 && BLE_Latency() == 2, "impossible ones not asked for; %u ms now", BLE_Interval());
 		cable_n = phone_n = 0;
 		phone_kiss("D");
-		noise_ms(6500);
+		noise_ms(7500);
 		CHECK(!cable_n && phone_n > 100u, "diagnostics to the phone alone");
 		{
-			unsigned lines = 0, v[21], got = 0;
+			unsigned lines = 0, v[26], got = 0;
 			for (uint32_t i = 0; i + 3u < phone_n; i++)
 				if (phone[i] == FEND && phone[i + 1u] == K_HARD) {
 					char *t = (char *)phone + i + 3u, *end;
-					for (got = 0; got < 21u; got++, t = end) {
+					for (got = 0; got < 26u; got++, t = end) {
 						v[got] = (unsigned)strtoul(t, &end, 10);
 						if (end == t)
 							break;
 					}
 					lines++;
 				}
-			CHECK(lines == 3 && got == 21 && v[10] == 510 && v[11] == 2 && !v[12] && !v[13] && v[14] > 50u, "%u lines of %u numbers", lines, got);
+			CHECK(lines == 3 && got == 26 && !v[21] && !v[24] && v[25] == s_freq && v[10] == 510 && v[11] == 2 && !v[12] && !v[13] && v[14] > 50u, "%u lines of %u numbers: %u %u %u %u %u", lines, got, v[21], v[22], v[23], v[24], v[25]);
 		}
 		phone_kiss("d");
 		noise_ms(500);
@@ -1321,7 +1332,7 @@ int main(int argc, char **argv)
 			noise_ms(2000);
 			CHECK(!reply_n && tx_count == tx0 && !s_qn && !strcmp(s_note, "BT TX: PRESS 0"), "not before 0: %s", s_note ? s_note : "");
 			APP_USER.key(KEY_0);
-			CHECK(s_btx && !strcmp(s_note, "BT TX ALLOWED"), "0: allowed");
+			CHECK(s_btx && !strcmp(s_note, "BT TX ON 144.520"), "0: allowed (%s)", s_note ? s_note : "");
 			tx_n = 0;
 			phone_frame(text, text_n - 2u);
 			noise_ms(3000);
@@ -1397,6 +1408,144 @@ int main(int argc, char **argv)
 				noise_ms(50);
 			}
 			APP_USER.key(KEY_DOWN);
+
+			/* 0.94: the source is APRS, the VFO elsewhere with all a channel can have: on 144.800, and the VFO as it was after it */
+			{
+				const Vfo_t mine = { .freq = 43350000u, .tx_freq = 43450000u, .rx_tone = 885, .tx_tone = 885, .narrow = true, .rx_only = true,
+				                     .ptt_id = 3, .mod = MOD_AM, .wfm = true, .power = 1, .squelch = 4, .volume = 7, .step = 2 };
+				const Vfo_t old = gVfo;
+				uint32_t was = tx_count, no = s_pn;
+				gVfo = mine;
+				CHECK(s_keep.src == SRC_APRS && s_btx && !strcmp(s_note, "BT TX ON 144.800"), "the frequency told (%s)", s_note ? s_note : "");
+				noise_ms(8000);
+				CHECK(!s_note, "and gone again");
+				tx_n = 0;
+				phone_frame(text, text_n - 2u);
+				noise_ms(20);
+				CHECK(s_pn == no + 1u, "counted");
+				noise_ms(3000);
+				CHECK(tx_count == was + 1u && keyed(text, text_n - 2u) == 1, "sent with the source APRS");
+				CHECK(tx_vfo.freq == 14480000u && !tx_vfo.tx_freq && !tx_vfo.tx_tone && !tx_vfo.rx_tone && !tx_vfo.narrow && !tx_vfo.rx_only
+				      && !tx_vfo.ptt_id && tx_vfo.mod == MOD_FM && !tx_vfo.wfm && tx_vfo.power == 1, "on 144.800, plain FM, the VFO's power");
+				CHECK(asked_f == 14480000u && end_f == 14480000u, "the radio's own checks are for that frequency");
+				CHECK(!memcmp(&gVfo, &mine, sizeof mine) && probe_vfo_f == mine.freq && probing && probe_listen_f == 14480000u, "the VFO as it was, listening on");
+				CHECK((s_pout & 3u) == P_SENT, "told: sent");
+
+				host_kiss(0x00, five[0], five_n);        /* the cable has no key 0: the VFO only, as before */
+				noise_ms(1000);
+				CHECK(tx_count == was + 1u && !strcmp(s_note, "CABLE TX: VFO ONLY") && s_pn == no + 1u, "the cable refused");
+
+				tx_refuse = "TX LOCK";
+				phone_frame(text, text_n - 2u);
+				noise_ms(100);
+				CHECK((s_pout & 15u) == (P_SENT << 2 | P_REFUSED) && s_pwhy == NO_RADIO && !memcmp(&gVfo, &mine, sizeof mine), "the radio refused: %X, %u", (unsigned)s_pout, s_pwhy);
+				tx_refuse = 0;
+
+				/* P = 0 of another program: seldom, not never */
+				{
+					static const uint8_t p0[1] = { 0 }, s0[1] = { 1 };
+					host_kiss(0x02, p0, 1);
+					host_kiss(0x03, s0, 1);
+					phone_frame(text, text_n - 2u);
+					noise_ms(30000);
+					CHECK(tx_count == was + 2u && !s_qn, "P = 0 transmits");
+					host_kiss(0x02, p255, 1);
+					host_kiss(0x03, slot, 1);
+					noise_ms(50);
+				}
+
+				/* the source changed under a waiting frame: it goes, it was for the other frequency */
+				play(0, 0, 60, 0);
+				phone_frame(text, text_n - 2u);
+				noise_ms(20);
+				CHECK(s_qn == 1, "waits");
+				APP_USER.key(KEY_UP);
+				CHECK(!s_qn && (s_pout & 3u) == P_REFUSED && s_pwhy == NO_MORE, "gone with the source");
+				phone_frame(text, text_n - 2u);          /* the VFO has a shift */
+				noise_ms(1000);
+				CHECK(tx_count == was + 2u && s_pwhy == NO_SHIFT, "a VFO with a shift: refused, %u", s_pwhy);
+				APP_USER.key(KEY_DOWN);
+				APP_USER.key(KEY_0);
+				phone_frame(text, text_n - 2u);
+				noise_ms(100);
+				CHECK(!s_btx && s_pwhy == NO_KEY0 && (s_pout & 3u) == P_REFUSED && tx_count == was + 2u, "0 again: refused, and told why");
+
+				/* a program sets the frequency (0xEA, Hz) and gives it back (0xEB) */
+				{
+					static const uint8_t iss[5] = { 0xEA, 0x08, 0xB1, 0x25, 0x28 }, gives[1] = { 0xEB }, far[5] = { 0xEA, 0x3B, 0x9A, 0xCA, 0 };   /* 145.827112 */
+					const uint32_t f = 14582711u;
+					uint32_t t0 = tx_count;
+#define PHONE_HARD(b) do { uint8_t w_[16] = { 0x52, H_TO, 0, FEND, 6 }; memcpy(w_ + 5, b, sizeof(b)); w_[5 + sizeof(b)] = FEND; to_radio(w_, 6 + sizeof(b)); } while (0)
+					APP_USER.key(KEY_0);
+					CHECK(phone_may() && s_freq == 14480000u, "allowed on 144.800");
+					saves = 0;
+					PHONE_HARD(iss);
+					noise_ms(100);
+					CHECK(s_freq == f && probe_listen_f == f && src_now() == SRC_SET && s_keep.src == SRC_APRS, "listens there: %u", (unsigned)s_freq);
+					phone_frame(text, text_n - 2u);
+					noise_ms(1000);
+					CHECK(tx_count == t0 && s_pwhy == NO_KEY0, "0 was for 144.800, not for it");
+					APP_USER.key(KEY_0);
+					CHECK(phone_may() && !strcmp(s_note, "BT TX ON 145.827"), "0 there (%s)", s_note);
+					phone_frame(text, text_n - 2u);
+					PHONE_HARD(gives);               /* at once behind it: the packet goes out first, and there */
+					phone_frame(text, text_n - 2u);  /* and this one is for 144.800 */
+					noise_ms(20);
+					CHECK(s_freq == f && s_ask, "the new frequency waits for the packet");
+					noise_ms(5000);
+					CHECK(tx_count == t0 + 1u && tx_vfo.freq == f && !memcmp(&gVfo, &mine, sizeof mine), "sent on it: %u, %u", (unsigned)(tx_count - t0), (unsigned)tx_vfo.freq);
+					CHECK(s_freq == 14480000u && !s_set && !phone_may() && (s_pout & 15u) == (P_SENT << 2 | P_REFUSED), "then back, where 0 is needed again");
+					PHONE_HARD(far);
+					noise_ms(50);
+					CHECK(s_freq == 14480000u && !strcmp(s_note, "SET: 130-520 MHZ ONLY"), "1000 MHz: no");
+
+					PHONE_HARD(iss);                 /* the user's keys count more */
+					noise_ms(50);
+					CHECK(s_freq == f, "set again");
+					APP_USER.key(KEY_UP);
+					CHECK(!s_set && s_freq == 14480000u && s_keep.src == SRC_APRS, "UP: back to the user's");
+
+					host_kiss(0x06, iss, 5);         /* the PC asked for the frequency, so it may transmit there */
+					host_kiss(0x00, five[0], five_n);
+					noise_ms(4000);
+					CHECK(tx_count == t0 + 2u && tx_vfo.freq == f && s_freq == f, "the cable sends where it set it");
+					phone_frame(text, text_n - 2u);
+					noise_ms(1000);
+					CHECK(tx_count == t0 + 2u && s_pwhy == NO_KEY0, "the phone not");
+					host_kiss(0x06, gives, 1);
+					noise_ms(200);
+					CHECK(s_freq == 14480000u, "the cable gives it back");
+
+					saves = 0;
+					PHONE_HARD(iss);                 /* the phone goes: its frequency too */
+					noise_ms(50);
+					CHECK(s_freq == f && !saves, "nothing of it saved");
+					disconnected();
+					noise_ms(50);
+					CHECK(s_freq == 14480000u && !s_set, "over with the phone");
+					phone_in();                      /* one that kept the table of 0.93: 9 turns the packets on, and they come from 8 */
+					ASK(0x12, 9, 0, 1, 0);           SAYS(0x13);
+					CHECK(BLE_Listening(), "a phone with the old table");
+					old_from = true;
+					phone_n = 0;
+					phone_kiss("D");
+					noise_ms(3000);
+					CHECK(phone_n > 60u, "gets its packets: %u", (unsigned)phone_n);
+					phone_kiss("d");
+					noise_ms(1000);
+					old_from = false;
+					disconnected();
+					noise_ms(50);
+					phone_in();
+					ASK(0x12, H_CCCD, 0, 1, 0);
+					noise_ms(50);
+					CHECK(BLE_Listening(), "and a new one the new");
+					phone_kiss("D");
+					noise_ms(3000);
+					phone_kiss("d");
+				}
+				gVfo = old;
+			}
 		}
 
 		/* the phone out of range: whole frames are dropped, and what comes after is whole */
@@ -1412,6 +1561,18 @@ int main(int argc, char **argv)
 		memcpy(cable, phone, phone_n);
 		cable_n = phone_n;
 		CHECK(kiss_frames(text, text_n - 2u, &matching) == m && matching == m, "the others whole: %u of %u", matching, m);
+
+		/* gone while the loop is held and the ring full: it still hears of the end */
+		for (unsigned i = 0; i < 200; i++) {
+			uint8_t p[31] = { HANDLE, 0x20, 27, 0, 23, 0, 4, 0, 0x52, H_TO, 0 };
+			gBtRaw.acl(p, 31);
+		}
+		disconnected();
+		noise_ms(50);
+		CHECK(advertising && !BLE_Interval(), "gone with a full ring: to be found again");
+		phone_in();
+		ASK(0x12, H_CCCD, 0, 1, 0);
+		noise_ms(50);
 
 		/* gone and back, V/M off and on, kept over EXIT */
 		disconnected();
@@ -1475,6 +1636,21 @@ int main(int argc, char **argv)
 		fclose(in);
 		printf("%s: %u KISS frames, %u heard\n", argv[1], kiss_frames(0, 0, &matching), (unsigned)s_frames);
 	}
+
+	/* no memory: said, and nothing written through a null pointer */
+	APP_USER.leave();
+	no_mem = true;
+	APP_USER.enter();
+	CHECK(s_why && !strcmp(s_why, "NO MEMORY"), "no memory");
+	APP_USER.tick(true);
+	APP_USER.tick(false);
+	APP_USER.key(KEY_0);
+	APP_USER.key(KEY_UP);
+	CHECK(APP_USER.key(KEY_ACT_EXIT) == APPS_EXIT, "EXIT leaves");
+	APP_USER.leave();
+	no_mem = false;
+	APP_USER.enter();
+	CHECK(!s_why, "opened again");
 
 	/* leave */
 	APP_USER.key(KEY_MENU);

@@ -37,6 +37,18 @@
 </header>
 <p class="note" id="note" role="status"></p>
 
+<section class="dial" id="dial" hidden>
+  <form class="tune" id="tune">
+    <label><span class="nowrap" data-t="freq"></span><input id="mhz" inputmode="decimal" autocomplete="off" placeholder="144.800" size="9" required></label>
+    <button class="plain" data-t="tune"></button><button class="plain" id="untune" type="button" data-t="untune"></button>
+    <button class="plain" id="store" type="button" data-t="store"></button>
+  </form>
+  <form class="tune" id="naming" hidden>
+    <label><span id="namefor"></span><input id="fname" autocomplete="off" maxlength="16" required></label>
+    <button class="plain" data-t="storeIt"></button><button class="plain" id="unstore" type="button" data-t="cancel"></button>
+  </form>
+  <div class="presets" id="presets" role="group"></div>
+</section>
 <datalist id="nodes"></datalist><datalist id="mates"></datalist>
 <main id="main" data-view="term">
   <section class="start" id="start">

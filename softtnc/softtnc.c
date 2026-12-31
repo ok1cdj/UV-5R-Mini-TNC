@@ -13,11 +13,15 @@
 // (0.8), but only after 0 was pressed on the radio, since each opening of the app anew: anybody near can connect. Its commands are those
 // of the cable. SetHardware: D starts the diagnostics, d ends them, I and a number asks for a connection interval in ms (I500, or
 // I240 3: and three events the radio may skip while it has nothing to send), for measuring what a link costs the audio.
+// 0xEA and four bytes, Hz, the highest first: listen there (0.94, github.com/islandmagic/kiss-tnc-hw-cmd); 0xEB: back to what the user
+// chose. Not kept, and over when the phone goes. What was given to be transmitted before goes out first. Key 0 is for the frequency it was pressed on: who sets
+// another one may listen there, and transmits only after 0 again.
 //
 // Transmit (0.4, as TNC BLE 0.6 does it): a KISS data frame from the PC on port 0 gets its FCS and goes on the air as
 // Bell 202 AFSK, keyed on the BK4819's one-tone generator with its monitor off (RADIO_SendAfsk turns the monitor on,
-// and on NRFB that write took the modulation off the air in TNC BLE's tests). Only when the source is VFO: the radio
-// transmits on the VFO's frequency, so it must be the one listened to. Before keying: 40 ms of quiet on the cable (the
+// and on NRFB that write took the modulation off the air in TNC BLE's tests). On the frequency listened to: the radio
+// transmits on the VFO's, so with APRS or TYPED the VFO is changed for the time of the packet (0.94, vfo_here). That is for
+// the phone, after 0; the cable needs no key, so it transmits on the VFO only. Before keying: 40 ms of quiet on the cable (the
 // core's serial guard), no packet on the channel (DCD: three flags back to back in either demodulator, held to the end
 // of that frame and 500 ms after),
 // then p-persistence. TXDELAY, P and SLOTTIME come from the host as KISS commands. Four frames can wait (0.8), each
@@ -58,7 +62,7 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #include "radio/afsk.c"
 #undef AX25_RxBit
 
-#define APP_VERSION "0.93"
+#define APP_VERSION "0.94"
 #define APP_BT 1                     // under BLUETOOTH in the menu; the system leaves its own link alone while the app is open (enter)
 #define APP_NEEDS "BT_Raw"           // the rest of what the site shows is in manifest.json
 
@@ -77,6 +81,8 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #define K_P        0x02u             // 0-255, 255: whenever the channel is free
 #define K_SLOT     0x03u             // 10 ms units
 #define K_HARD     0x06u             // SetHardware, "whatever the TNC wants": the byte D starts the diagnostics, d ends them
+#define H_SET      0xEAu             // of SetHardware, see the top
+#define H_RESTORE  0xEBu
 #define PRE_MIN    8u                // flags before a frame: at least 53 ms, at most 1 s
 #define PRE_MAX    150u
 #define DEMOD_RATE (WIRE_RATE / 2u)  // the demodulators get the wire's samples in pairs, averaged: half the work, 10 a bit
@@ -95,10 +101,14 @@ static unsigned tw_rxbit(Ax25Rx_t *r, bool level);
 #define FIX_AHEAD  16u               // places the search looks ahead, a power of two; a change is over within 9
 #define HOLD_MAX   10000u            // ms a packet waits at most for a free channel on its way to the phone: 1.5 KB come in that time, 4 KB fit
 #define QUEUE      4u                // frames waiting to be transmitted
+#define SAY_MS     5000u             // the frequency allowed by 0 stays on the status row so long, then the counters are back
 #define DCD_HOLD   500u              // ms the channel counts as busy after them, or after the frame they started
 
-enum { SRC_APRS, SRC_VFO, SRC_TYPED, SRC_N };
-static const char *const SRC_NAME[SRC_N] = { "APRS", "VFO", "TYPED" };
+enum { SRC_APRS, SRC_VFO, SRC_TYPED, SRC_N, SRC_SET = SRC_N };   // SET: by a program, never kept
+// why a phone's frame did not go out, as the diagnostics tell it (docs/texts.js has the words): the numbers stay
+enum { NO_KEY0 = 1, NO_ROOM, NO_FRAME, NO_VFO, NO_SOUND, NO_REC, NO_SHIFT, NO_TONE, NO_RADIO, NO_MORE };
+enum { P_WAITS, P_SENT, P_REFUSED };  // what became of it, two bits
+static const char *const SRC_NAME[SRC_N + 1] = { "APRS", "VFO", "TYPED", "SET" };
 
 typedef struct {                     // what the app keeps between openings
 	uint8_t  src, flat;              // flat: bit 0 FLAT, 1 no repair, 2 the wire in place of the DAC, 3 Bluetooth on
@@ -155,6 +165,7 @@ typedef struct {                     // KISS from one side, byte by byte
 typedef struct {
 	uint16_t n;
 	uint8_t  phone;
+	uint32_t no;                     // the phone's: its number
 	uint8_t  b[AX25_MAX_FRAME];      // FCS appended
 } Out_t;
 
@@ -194,6 +205,12 @@ static bool     s_flat, s_claimed, s_stream, s_listen, s_redraw;
 static bool     s_bt;                // Bluetooth on
 static uint32_t s_bkiss;             // frames given to the phone's link
 static bool     s_btx;               // the phone may transmit: 0 was pressed
+static uint32_t s_btx_f;             // on this frequency
+static uint32_t s_set;               // the frequency a program set, 10 Hz units, or 0
+static bool     s_set_phone;         // the phone did, not the PC
+static uint8_t  s_ask;               // H_SET or H_RESTORE that waits for the queue to be sent, or 0
+static bool     s_ask_phone;
+static uint32_t s_ask_f, s_ask_ms;
 static bool     s_wire;              // the input: the wire on PC6, else the DAC's output
 static int16_t  s_lo, s_hi;          // the wire's lowest and highest in the current quarter second
 static uint16_t s_pp, s_count;       // its last swing (converter steps), samples counted towards the next
@@ -220,6 +237,10 @@ static uint8_t  s_persist;
 static uint32_t s_free_ms;           // when the channel was last free
 static uint32_t s_lastin, s_next, s_dcd_ms, s_rnd;   // SYSTEM_Ms of the last cable byte, the next CSMA look, the last DCD
 static uint32_t s_txn, s_den;        // frames sent, frames refused or dropped
+static uint32_t s_pn, s_pout;        // frames that came from the phone; what became of the last 15, the newest in the lowest two bits
+static uint8_t  s_pwhy, s_no;        // why the last of them was refused; what tx_why found
+static char     s_say[22];           // "BT TX ON 144.800"
+static uint32_t s_say_ms;
 // #: the audio to the cable instead of KISS, no decoding meanwhile. 8 kHz, IMA ADPCM (4 bits a sample), in
 // blocks of ABLK samples: 0x57 0xAA, a sequence number, the predictor (int16, little end first) and step index the block
 // starts from, then ABLK / 2 bytes, low nibble first. About 4300 bytes a second of the cable's 11 520: the cable's write
@@ -669,6 +690,8 @@ static uint32_t src_freq(uint8_t src)
 		return gVfo.freq;
 	if (src == SRC_TYPED)
 		return s_keep.typed;
+	if (src == SRC_SET)
+		return s_set;
 #if __has_include("radio/aprsfreq.h")   // SQ3A Edition has a setting for it
 	f = APP_AprsFrequency();
 	return LISTEN_OK(f) ? f : APRS_FREQ;
@@ -678,11 +701,26 @@ static uint32_t src_freq(uint8_t src)
 #endif
 }
 
+static void queue_clear(uint8_t why, bool phone);
+
+static uint8_t src_now(void) { return s_set ? (uint8_t)SRC_SET : s_keep.src; }
+static bool phone_may(void) { return s_btx && s_btx_f == s_freq; }
+
+static void say_tx(void)             // where the phone transmits now
+{
+	APPS_FormatMhz(Put(s_say, "BT TX ON "), s_freq);
+	s_say_ms = SYSTEM_Ms();
+	s_note = s_say;
+}
+
 /* listen on the chosen source's frequency: the receiver retuned, the filters as chosen, the demodulators from the start */
 static void tune(void)
 {
+	queue_clear(NO_MORE, false);     // what waits was meant for the frequency before
 	s_note = 0;
-	s_freq = src_freq(s_keep.src);
+	s_freq = src_freq(src_now());
+	if (phone_may())
+		say_tx();
 	if (!s_listen)
 		return;
 	RADIO_ProbeListen(s_freq);
@@ -695,6 +733,59 @@ static void save(void)
 {
 	s_keep.flat = (uint8_t)(s_flat | (s_fix ? 0 : 2u) | (s_wire ? 4u : 0) | (s_bt ? 8u : 0));   // so what 0.4 kept means with the repair, on the DAC
 	s_dirty = s_st && s_st->save(KEEP_KEY, &s_keep, sizeof s_keep) != sizeof s_keep;
+}
+
+static void tune_by_hand(void)       // the user's word counts: a program's frequency goes, and the phone's leave to transmit comes along
+{
+	s_set = s_ask = 0;
+	s_btx_f = src_freq(s_keep.src);
+	tune();
+}
+
+// What a program asked for, once its packets before that are out (10 s at most). Until then nothing more is read from anybody
+static void set_run(void)
+{
+	uint32_t f = s_ask == H_SET ? s_ask_f : 0;
+
+	if (!s_ask || (s_qn && SYSTEM_Ms() - s_ask_ms < HOLD_MAX))
+		return;
+	s_ask = 0;
+	s_set = f;
+	s_set_phone = s_ask_phone;
+	if (src_freq(src_now()) != s_freq)
+		tune();
+	s_redraw = true;
+}
+
+static void set_ask(const uint8_t *b, unsigned n, bool phone)
+{
+	uint32_t hz;
+
+	if (n != (b[0] == H_SET ? 5u : 1u))
+		return;
+	if (b[0] == H_SET) {
+		hz = (uint32_t)b[1] << 24 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 8 | b[4];
+		s_ask_f = hz / 10u + (hz % 10u >= 5u);
+		if (!LISTEN_OK(s_ask_f)) {
+			s_note = "SET: 130-520 MHZ ONLY";
+			s_redraw = true;
+			return;
+		}
+	}
+	s_ask = b[0];
+	s_ask_phone = phone;
+	s_ask_ms = SYSTEM_Ms();
+	set_run();
+}
+
+static void set_phone_gone(void)
+{
+	if (s_ask && s_ask_phone)
+		s_ask = 0;
+	if (!s_set || !s_set_phone)
+		return;
+	s_set = 0;
+	tune();
 }
 
 /* one typed digit; the sixth makes a frequency in kHz */
@@ -718,7 +809,7 @@ static void digit(int d)
 	}
 	s_keep.typed = khz * 100u;
 	s_keep.src = SRC_TYPED;
-	tune();
+	tune_by_hand();
 	save();
 }
 
@@ -726,8 +817,9 @@ static void step_src(int dir)
 {
 	uint8_t n = s_keep.typed ? SRC_N : SRC_TYPED;   // TYPED only once there is one
 
-	s_keep.src = (uint8_t)((s_keep.src + n + (unsigned)dir) % n);
-	tune();
+	if (!s_set)                      // else back to what was chosen before a program set its own
+		s_keep.src = (uint8_t)((s_keep.src + n + (unsigned)dir) % n);
+	tune_by_hand();
 	save();
 }
 
@@ -803,22 +895,60 @@ static void refuse(const char *why)
 	s_redraw = true;
 }
 
-// Why a frame can't go out now, or 0. The channel is checked on the frequency listened to, so the radio must transmit
-// there: the VFO with no shift and no sub-audio tone (that would be mixed into the AFSK). DCD needs the demodulators
-// running: not while REC, not without the wire.
-static const char *tx_why(void)
+static void phone_out(uint32_t no, uint32_t what, uint8_t why)   // what became of the phone's frame of that number
 {
-	if (s_keep.src != SRC_VFO)
-		return "TX: SOURCE VFO ONLY";
+	uint32_t k = 2u * (s_pn - no);
+
+	if (k < 30u)
+		s_pout = (s_pout & ~(3u << k)) | what << k;
+	if (what == P_REFUSED)
+		s_pwhy = why;
+}
+
+// The radio transmits on gVfo: with another source it becomes that frequency, plain FM, for as long as the caller needs it. The caller
+// puts it back before anything else of the system runs, so nothing of it is saved.
+static void vfo_here(void)
+{
+	if (src_now() == SRC_VFO)
+		return;
+	gVfo.freq = s_freq;
+	gVfo.tx_freq = 0;
+	gVfo.rx_tone = gVfo.tx_tone = 0;
+	gVfo.ptt_id = 0;
+	gVfo.mod = MOD_FM;
+	gVfo.narrow = gVfo.rx_only = gVfo.wfm = false;
+}
+
+// Why a frame can't go out now, or 0; s_no is the number of it. The channel is checked on the frequency listened to, so the radio must
+// transmit there: a VFO with no shift and no sub-audio tone (that would be mixed into the AFSK). DCD needs the demodulators
+// running: not while REC, not without the wire.
+static const char *tx_why(bool phone)
+{
+	const Vfo_t was = gVfo;
+	const char *why;
+
+	s_no = NO_VFO;
+	if (!phone && src_now() != SRC_VFO && !(s_set && !s_set_phone))   // but where the PC itself asked to be
+		return "CABLE TX: VFO ONLY";
+	s_no = NO_SOUND;
 	if (!s_stream)
 		return "TX: NO WIRE, NO DCD";
+	s_no = NO_REC;
 	if (s_rec)
 		return "TX: NOT WHILE REC";
-	if (gVfo.tx_freq && gVfo.tx_freq != gVfo.freq)
-		return "TX: VFO HAS A SHIFT";
-	if (gVfo.tx_tone)
-		return "TX: VFO HAS A TONE";
-	return RADIO_TxRefusal();
+	if (src_now() == SRC_VFO) {
+		s_no = NO_SHIFT;
+		if (gVfo.tx_freq && gVfo.tx_freq != gVfo.freq)
+			return "TX: VFO HAS A SHIFT";
+		s_no = NO_TONE;
+		if (gVfo.tx_tone)
+			return "TX: VFO HAS A TONE";
+	}
+	s_no = NO_RADIO;
+	vfo_here();
+	why = RADIO_TxRefusal();
+	gVfo = was;
+	return why;
 }
 
 static unsigned number(const char **p)
@@ -846,10 +976,12 @@ static void queue_drop(unsigned i)   // one of the waiting frames
 		s_m->q[i] = s_m->q[i + 1u];
 }
 
-static void queue_phone_drop(void)   // the phone's go when it may not, or is gone
+static void queue_clear(uint8_t why, bool phone)   // all that wait, or only the phone's: when it may not transmit, or is gone
 {
 	for (unsigned i = s_qn; i--; )
-		if (s_m->q[i].phone) {
+		if (s_m->q[i].phone || !phone) {
+			if (s_m->q[i].phone)
+				phone_out(s_m->q[i].no, P_REFUSED, why);
 			queue_drop(i);
 			s_den++;
 			s_redraw = true;
@@ -865,6 +997,8 @@ static void kiss_frame_end(Kin_t *k, bool phone)   // a whole KISS frame
 		k->b[k->n < 12u ? k->n : 11u] = 0;
 		if (k->c == K_HARD && k->n && v == 'I')
 			link_ask((const char *)k->b + 1);
+		else if (k->c == K_HARD && k->n && (v == H_SET || v == H_RESTORE))
+			set_ask(k->b, k->n, phone);
 		else if (k->n == 1u) {
 			if (k->c == K_TXDELAY)
 				s_txdelay = (uint16_t)(v * 10u);
@@ -880,15 +1014,27 @@ static void kiss_frame_end(Kin_t *k, bool phone)   // a whole KISS frame
 		}
 		return;
 	}
-	if (phone && !s_btx)
-		refuse("BT TX: PRESS 0");
-	else if (s_qn == QUEUE)
-		refuse("TX: QUEUE FULL");
-	else if (k->bad || k->n < AX25_MIN_FRAME - 2u)
-		refuse("TX: BAD FRAME");
-	else if (tx_why())
-		refuse(tx_why());
-	else {
+	const char *why = 0;
+	if (phone) {
+		s_pn++;
+		s_pout = s_pout << 2 & 0x3FFFFFFFu;   // P_WAITS
+	}
+	if (phone && !phone_may()) {
+		s_no = NO_KEY0;
+		why = "BT TX: PRESS 0";
+	} else if (s_qn == QUEUE) {
+		s_no = NO_ROOM;
+		why = "TX: QUEUE FULL";
+	} else if (k->bad || k->n < AX25_MIN_FRAME - 2u) {
+		s_no = NO_FRAME;
+		why = "TX: BAD FRAME";
+	} else
+		why = tx_why(phone);
+	if (why) {
+		refuse(why);
+		if (phone)
+			phone_out(s_pn, P_REFUSED, s_no);
+	} else {
 		Out_t *q = &s_m->q[s_qn];
 		uint16_t f = AX25_Fcs(k->b, k->n);
 		memcpy(q->b, k->b, k->n);
@@ -896,6 +1042,7 @@ static void kiss_frame_end(Kin_t *k, bool phone)   // a whole KISS frame
 		q->b[k->n + 1u] = (uint8_t)(f >> 8);
 		q->n = (uint16_t)(k->n + 2u);
 		q->phone = phone;
+		q->no = s_pn;
 		if (!s_qn++)
 			s_next = SYSTEM_Ms();
 	}
@@ -935,15 +1082,13 @@ static void kiss_byte(Kin_t *k, uint8_t b, bool phone)
 
 static void kiss_in(void)            // what the PC sent since the last tick
 {
-	uint8_t b[64];
-	uint16_t n;
+	uint8_t b;
 
 	if (!s_se || !s_m)
 		return;
-	for (unsigned r = 0; r < 8u && (n = s_se->read(b, sizeof b)) != 0; r++) {
+	for (unsigned r = 0; r < 512u && !s_ask && s_se->read(&b, 1) != 0; r++) {   // one by one: what follows a new frequency waits for it
 		s_lastin = SYSTEM_Ms();
-		for (uint16_t i = 0; i < n; i++)
-			kiss_byte(&s_m->from[0], b[i], false);
+		kiss_byte(&s_m->from[0], b, false);
 	}
 }
 
@@ -952,28 +1097,29 @@ static const char BT_ON[] = "BT ON: UV5R TNC";
 
 static void bt_in(void)
 {
-	uint8_t b[32];
-	unsigned n;
+	uint8_t b;
 
+	if (!BLE_Interval())
+		set_phone_gone();
 	if (!BLE_Listening()) {
 		s_bdiag = false;
-		queue_phone_drop();
+		queue_clear(NO_MORE, true);
 	} else if (s_note == BT_ON) {    // the count of its packets takes the row
 		s_note = 0;
 		s_redraw = true;
 	}
 	if (BLE_Broken())                // bytes were lost: what is under way must not go on the air, up to the next FEND
 		s_m->from[1].in = false;
-	while ((n = BLE_Get(b, sizeof b)) != 0)
-		for (unsigned i = 0; i < n; i++)
-			kiss_byte(&s_m->from[1], b[i], true);
+	while (!s_ask && BLE_Get(&b, 1) != 0)
+		kiss_byte(&s_m->from[1], b, true);
 }
 
 static void bt_set(bool on)
 {
 	memset(&s_m->from[1], 0, sizeof s_m->from[1]);
-	queue_phone_drop();
+	queue_clear(NO_MORE, true);
 	s_bdiag = s_btx = false;
+	set_phone_gone();
 	if (!on)
 		BLE_Stop();
 	s_bt = on && BLE_Start();
@@ -1014,24 +1160,25 @@ static bool send_afsk(const uint8_t *frame, unsigned len, unsigned pre)
 static void air_send(void)           // the oldest one waiting
 {
 	unsigned pre = ((uint32_t)s_txdelay * 3u + 19u) / 20u;   // a flag is 6.67 ms
-	const char *why = tx_why();
+	const bool phone = s_m->q[0].phone;
+	const uint32_t no = s_m->q[0].no;
+	const Vfo_t was = gVfo;
 	bool ok;
 
-	if (why) {
-		queue_drop(0);
-		refuse(why);
-		return;
-	}
 	if (pre < PRE_MIN)
 		pre = PRE_MIN;
 	if (pre > PRE_MAX)
 		pre = PRE_MAX;
 	BK4819_WriteRegister(0x2B, s_keep2b);   // the radio's own filters while it transmits
+	vfo_here();
 	ok = RADIO_StartTx();
 	if (ok) {
 		ok = send_afsk(s_m->q[0].b, s_m->q[0].n, pre);
 		RADIO_EndTx();
 	}
+	gVfo = was;
+	if (phone)
+		phone_out(no, ok ? P_SENT : P_REFUSED, NO_RADIO);
 	queue_drop(0);
 	s_next = SYSTEM_Ms() + s_slot;   // the next one: a slot to listen first
 	RADIO_ProbeBegin();              // RADIO_StartTx ended the probe; listen again
@@ -1051,12 +1198,16 @@ static void air_send(void)           // the oldest one waiting
 static void csma(void)
 {
 	uint32_t now = SYSTEM_Ms();
+	const char *why;
 
 	if (!s_qn || (int32_t)(now - s_next) < 0)
 		return;
-	if (tx_why()) {                  // changed while it waited (REC, the source, the VFO)
+	why = tx_why(s_m->q[0].phone);
+	if (why) {                       // changed while it waited (REC, the VFO)
+		if (s_m->q[0].phone)
+			phone_out(s_m->q[0].no, P_REFUSED, s_no);
 		queue_drop(0);
-		refuse(tx_why());
+		refuse(why);
 		return;
 	}
 	if (now - s_lastin < 40u) {      // the core's serial guard wants 40 ms of quiet on the cable before a transmission
@@ -1068,7 +1219,7 @@ static void csma(void)
 		return;
 	}
 	s_rnd = s_rnd * 1103515245u + 12345u;
-	if (s_persist == 255u || (uint8_t)(s_rnd >> 24) < s_persist)
+	if ((uint8_t)(s_rnd >> 24) <= s_persist)   // KISS: (P + 1) / 256. Up to 0.93 a P of 0 was never
 		air_send();
 	else
 		s_next = now + s_slot;
@@ -1331,7 +1482,10 @@ static void enter(void)
 	s_txdelay = 300u;                // until the host says: 300 ms of flags, p = 63, a 100 ms slot
 	s_persist = 63u;
 	s_slot = 100u;
-	s_txn = s_den = 0;
+	s_txn = s_den = s_pn = s_pout = 0;
+	s_pwhy = 0;
+	s_set = 0;
+	s_ask = 0;
 	s_free_ms = SYSTEM_Ms();
 	s_lastin = s_dcd_ms = s_free_ms - DCD_HOLD;
 	s_rnd = SYSTEM_Raw();
@@ -1416,7 +1570,7 @@ static void rec_toggle(void)         // #: the audio to the cable, or back to KI
 		return;
 	s_rec = !s_rec;
 	if (s_rec && s_qn) {             // no DCD while recording: the waiting frames go
-		s_qn = 0;
+		queue_clear(NO_REC, false);
 		refuse("TX: NOT WHILE REC");
 	}
 	rec_reset();
@@ -1452,10 +1606,13 @@ static AppsResult_t key(KEY_Code_t k)
 	if (!s_listen)
 		return APPS_STAY;
 	if (!d && !s_entry_n) {          // no frequency begins with it
-		s_btx = s_bt && !s_btx;
-		if (!s_btx)
-			queue_phone_drop();
-		s_note = s_btx ? "BT TX ALLOWED" : s_bt ? "BT TX OFF" : "V/M: BLUETOOTH FIRST";
+		s_btx = s_bt && !phone_may();
+		s_btx_f = s_freq;
+		s_note = s_bt ? "BT TX OFF" : "V/M: BLUETOOTH FIRST";
+		if (s_btx)
+			say_tx();
+		else
+			queue_clear(NO_MORE, true);
 		s_redraw = true;
 	} else if (d >= 0)
 		digit(d);
@@ -1710,13 +1867,15 @@ static uint32_t miss_rate(void)      // samples missing a second since the count
 // which of the DAC input's sources are on again (dac_sources, should be 0) the audio's swing (as on row 2), and
 // samples put in for missing ones (dac_tap), and by the system for battery readings;
 // the most a bit was keyed late (0.01 ms), frames sent; samples the system had repeated, made a line; whether the system's Bluetooth
-// is on in its menu (1) and its serial link left on for the remote control (2).
+// is on in its menu (1) and its serial link left on for the remote control (2). From 0.94, for the page: frames that came from the phone,
+// what became of the last 15 (P_, two bits each, the newest lowest), why the last refused one was (NO_), whether the phone may
+// transmit, and the frequency (10 Hz units).
 static void diag(void)
 {
 	uint32_t v[] = { SYSTEM_Ms() - s_open, s_dg_gap, s_dg_own, s_dg_ovr, s_dg_rst, s_miss,
 	                 (uint32_t)(s_m->dual.d[0].ax.bad_fcs + s_m->dual.d[1].ax.bad_fcs), s_frames, s_fixed, s_dac_turns,
 	                 BLE_Interval(), BLE_Latency(), BLE_Dropped(), dac_sources(), s_pp, s_dac_fill, WIRE_Filled(), s_late, s_txn,
-	                 s_dac_held, (gMonBt ? 1u : 0u) | (s_remote ? 2u : 0u) };
+	                 s_dac_held, (gMonBt ? 1u : 0u) | (s_remote ? 2u : 0u), s_pn, s_pout, s_pwhy, phone_may(), s_freq };
 	char b[1u + 12u * sizeof v / sizeof v[0]], *o = Put(b, "D");
 
 	for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++)
@@ -1730,12 +1889,21 @@ static AppsResult_t tick_run(bool full)
 {
 	char b[22], *o;
 
+	if (!s_m) {                      // NO MEMORY: nothing below may be touched
+		if (full) {
+			Clear("SOFT TNC", APP_VERSION);
+			Print(1, s_why ? s_why : "", COLOR_WARN);
+			Print(9, "EXIT   LEAVES", COLOR_DIM);
+		}
+		return APPS_STAY;
+	}
 	hash_edges();
 	if (s_dac_on && (DAC_CON1 & DAC_LET))   // the system opened the output again
 		DAC_CON1 &= ~DAC_LET;
 	if (s_listen && !s_why)
 		drain();
 	if (s_listen) {
+		set_run();
 		kiss_in();
 		csma();
 	}
@@ -1748,6 +1916,8 @@ static AppsResult_t tick_run(bool full)
 	if (SYSTEM_Ms() - s_stat >= STAT_MS) {
 		s_stat = SYSTEM_Ms();
 		s_redraw = true;
+		if (s_note == s_say && SYSTEM_Ms() - s_say_ms >= SAY_MS)
+			s_note = 0;
 	}
 	if (full) {
 		Clear("SOFT TNC", APP_VERSION);
@@ -1775,7 +1945,7 @@ static AppsResult_t tick_run(bool full)
 		Put(o, " KHZ");
 	} else {
 		o = APPS_FormatMhz(b, s_freq);
-		o = Put(Put(o, " "), SRC_NAME[s_keep.src]);
+		o = Put(Put(o, " "), SRC_NAME[src_now()]);
 		o = Put(o, s_flat ? " FLAT" : " STD");
 		if (s_fix)
 			Put(o, "+");
@@ -1790,7 +1960,7 @@ static AppsResult_t tick_run(bool full)
 	} else {
 		o = PutInt(Put(b, "RX "), (int)s_frames);
 		if (s_bt)                    // -: nobody listens, +: the phone may transmit
-			o = PutInt(Put(o, !BLE_Listening() ? " BT- " : s_btx ? " BT+ " : " BT "), (int)s_bkiss);
+			o = PutInt(Put(o, !BLE_Listening() ? " BT- " : phone_may() ? " BT+ " : " BT "), (int)s_bkiss);
 		else if (s_se && s_fixed && s_kiss == s_frames)   // all of them went to the PC: how many were repaired
 			o = PutInt(Put(o, " FIX "), (int)s_fixed);
 		else
@@ -1834,4 +2004,4 @@ static AppsResult_t tick(bool full)
 }
 
 USER_APP_RX("SOFT TNC", enter, key, tick, leave,
-            "APRS, KISS ON THE\nCABLE OR BLUETOOTH\nUP/DOWN: APRS, VFO,\n  TYPED FREQUENCY\n6 DIGITS: KHZ\nMENU: FILTERS, + FIX\n*: CLEAR LIST\n#: AUDIO TO CABLE\nA/B: DAC OR WIRE\nV/M: BLUETOOTH\n0: PHONE MAY TX\nTX: ON VFO ONLY");
+            "APRS, KISS ON THE\nCABLE OR BLUETOOTH\nUP/DOWN: APRS, VFO,\n  TYPED FREQUENCY\n6 DIGITS: KHZ\nMENU: FILTERS, + FIX\n*: CLEAR LIST\n#: AUDIO TO CABLE\nA/B: DAC OR WIRE\nV/M: BLUETOOTH\n0: PHONE MAY TX\nCABLE TX: VFO ONLY");

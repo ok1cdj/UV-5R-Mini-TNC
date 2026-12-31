@@ -1,7 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Kiss, diag, fate, frame, head, kiss, message, parse, parseCall, parsePlace, position, status, text } from '../docs/packet.js';
+import { Kiss, diag, fate, frame, head, kiss, message, parse, parseCall, parseFreq, parsePlace, parsePresets, position, status, text, tune } from '../docs/packet.js';
 
 const all = Uint8Array.from({ length: 256 }, (_, i) => i);
 for (const size of [1, 7, 20, 600]) {            // any pieces
@@ -32,6 +32,11 @@ assert.throws(() => message('OK1XYZ', 'x'.repeat(68), 1));
 assert.equal(text(Uint8Array.from([0xE9, 1])), 'é<01>');
 assert.deepEqual(diag(new TextEncoder().encode('D 1 22 3')), [1, 22, 3]);
 assert.equal(diag(new TextEncoder().encode('Dx')), null);
+assert.deepEqual(['144.8', '144,800', '144800', '145.825', '433.50005', '520'].map(parseFreq), [144.8e6, 144.8e6, 144.8e6, 145.825e6, 433500050, 520e6]);
+for (const bad of ['', '129.9', '520.1', '14480', 'x', '144.8 MHz']) assert.equal(parseFreq(bad), null);
+assert.deepEqual([tune(145827112), tune(null)], [[0xEA, 0x08, 0xB1, 0x25, 0x28], [0xEB]]);
+for (const bad of [null, '', '{', '{}', '[null,1,{"n":"","hz":144800000},{"n":"x","hz":1},{"n":5,"hz":144800000}]']) assert.deepEqual(parsePresets(bad), []);
+assert.deepEqual(parsePresets('[{"n":" Doma ","hz":433500000}]'), [{ n: 'Doma', hz: 433.5e6 }]);
 const old = Array(21).fill(1), x = fate([...old, 5, 0b010010, 1, 1, 14480000]);      // 5 came: the last refused, the one before waits, before it sent
 assert.equal(fate(old), null);
 assert.deepEqual([6, 5, 4, 3, 2, -11].map(x.last), [null, 'refused', 'waits', 'sent', 'waits', null]);

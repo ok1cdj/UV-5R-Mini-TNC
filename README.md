@@ -40,6 +40,7 @@ Other apps receive with the FSK modem inside the radio chip, which was not made 
 | --- | --- |
 | SOFT TNC 0.93 on Open UV-5R Mini 1.0.28, Bluetooth connected, *BLUETOOTH* in the radio's menu on | 61 of 64 |
 | SOFT TNC 0.93 on SQ3A Edition 2.2.9b, the same, two runs | 52 and 60 of 64 |
+| SOFT TNC 0.94 on SQ3A Edition 2.4.0, the same, two runs | 55 and 56 of 64 |
 | SOFT TNC 0.8 on SQ3A Edition 2.2.9b, Bluetooth connected | 57 of 64 |
 | SOFT TNC 0.92 on 1.0.28, *BLUETOOTH* in the menu on | 39 of 64 |
 | SOFT TNC 0.92 on 1.0.28, *BLUETOOTH* in the menu off | 55 of 64 |
@@ -62,16 +63,16 @@ On 2026-12-29, outdoors on 144.800 MHz: 0.93 on Open UV-5R Mini 1.0.28, the web 
 - A message to the APRS service WXNOW was acknowledged, and its answer arrived.
 - It was a weak spot for transmitting: 2 of 17 transmissions were heard back from a digipeater, and two other messages got no acknowledgement.
 
-**This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and with Open UV-5R Mini 1.0.28. Not tried: an NRF radio, and transmitting with 0.93 on the SQ3A
-Edition. The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+**This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and 2.4.0 and with Open UV-5R Mini 1.0.28. 0.94 was tried on SQ3A Edition 2.4.0 only: receiving, transmitting from the web page on 144.800 with the VFO elsewhere, and setting the frequency from the page. Not tried: an NRF radio, and 0.94 on Open UV-5R Mini, for which it was only compiled.
+The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
 ## Use
 
 1. Open the Apps page of the firmware in your radio with this repository filled in: **[Open UV-5R Mini](https://megathelegend.github.io/Open-UV5R-Mini/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)** or **[SQ3A Edition](https://uv5r.sq3a.pl/remote.html?add=ok1cdj/UV-5R-Mini-TNC#apps)**. Press Add, connect the
-   radio and install SOFT TNC. On the Open UV-5R Mini page search for it: its own catalogue has SOFT TNC too. If that is still 0.92, tap the row (not Install) and pick
-   `ok1cdj/UV-5R-Mini-TNC` under *Source* for 0.93. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
+   radio and install SOFT TNC. On the Open UV-5R Mini page search for it: its own catalogue has SOFT TNC too. If that is still 0.93, tap the row (not Install) and pick
+   `ok1cdj/UV-5R-Mini-TNC` under *Source* for 0.94. The same by hand: paste `https://github.com/ok1cdj/UV-5R-Mini-TNC`.
    On 2026-12-29 the SQ3A page had the files to build apps for 2.2.9b, but those for 2.3.4 to 2.3.8 were missing on its server and it stops there with `404`. Only that page can
    put it right; the radio is not changed.
 2. Open SOFT TNC on the radio. From 0.93 it is under *BLUETOOTH* in the radio's menu, not under *APPS*. V/M turns the app's Bluetooth on.
@@ -80,8 +81,13 @@ With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. 
 3. Open the [web app](https://uv5r-tnc.ok1cdj.com/) and connect to `UV5R TNC`. No pairing. On Linux first enable
    `chrome://flags/#enable-experimental-web-platform-features` in Chrome.
 
-**To transmit** the source has to be VFO (UP or DOWN), and over Bluetooth 0 has to be pressed, anew each time the app is opened: anybody near can connect.
-The radio transmits on its VFO frequency as soon as the channel is free.
+**To transmit from a phone or the page** press 0 on the radio, anew each time the app is opened: anybody near can connect. The radio transmits on the frequency it listens on
+(APRS 144.800 MHz, the VFO's, or the typed one) as soon as the channel is free, with the power set for the VFO. If a packet does not go out, the page says why.
+0.93 and older transmit with the source VFO only: tune the VFO to 144.800 without a shift or a tone, pick it in the app with UP or DOWN, then press 0.
+
+**The frequency from a program** (from 0.94). A program that can set the frequency over KISS (command `0xEA`) may retune the radio; the display then says `SET`. To transmit there press 0 again.
+After disconnecting, or with UP or DOWN, the frequency chosen on the radio is back. Not tried with somebody else's program yet.
+The page has presets for APRS EU (144.800), APRS USA (144.390) and ISS (145.825). Add your own with *Save…*; they stay in the browser only.
 
 **Your position.** On the page's APRS tab pick Position, then *Find my position* or type it in. Nothing is sent before you press Transmit; then it is public with your
 call sign. The browser remembers the position for the next time; empty the field to forget it. Find it again before you transmit from another place.
@@ -96,7 +102,7 @@ at a station opens the conversation: a message is transmitted up to four times, 
 
 1. Connect the programming cable (K1 plug) and open SOFT TNC. Bluetooth is not needed for it.
 2. In the program pick a serial KISS TNC on the cable's port (`COM5`, `/dev/ttyUSB0`), 115200 Bd, 8N1, KISS port 0.
-3. To transmit, the source has to be VFO. Key 0 is only for Bluetooth.
+3. To transmit over the cable, the source has to be VFO (UP or DOWN). Key 0 is only for Bluetooth.
 
 Close the tab of the App builder and other pages that use the cable first. Receiving and transmitting over the cable were tried with test scripts on Linux, not yet with
 an APRS or packet program.

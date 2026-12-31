@@ -27,13 +27,13 @@ const bbs = new Link({ me: 'OK0NAG-1', peer: 'OK1CDJ', send: f => setTimeout(() 
   onstate: s => s === 'up' && bbs.write(E(HELLO)),
   ondata: b => { line += new TextDecoder().decode(b); if (line.endsWith('\r')) { const t = line.trim(); line = ''; if (t === 'b') bbs.close(); else bbs.write(E(t === 'l' ? LIST : `<i>${t}</i> `.repeat(20) + '\r')); } } });
 const air = f => { sent++; if (lost()) return; const p = P.parse(f); if (p.to !== 'OK0NAG-1') return; if (bbs.state === 'off' && p.type === 'SABM') bbs.state = 'connecting'; bbs.receive(p); };
-const tx = { writeValueWithoutResponse: async b => { longest = Math.max(longest, b.length); for (const f of k.feed(b)) { if (f.cmd === 6) { if (f.data[0] === 73) asked.push(new TextDecoder().decode(f.data)); else on = f.data[0] === 68; } else if (f.cmd) params.push([f.cmd, f.data[0]]); else if (v94) take(f.data); else if (allow) setTimeout(() => air(f.data), 1500); } } };
+const tx = { writeValueWithoutResponse: async b => { longest = Math.max(longest, b.length); for (const f of k.feed(b)) { if (f.cmd === 6) { if (f.data[0] === 73) asked.push(new TextDecoder().decode(f.data)); else if (v94 && f.data[0] >= 0xEA) { const to = f.data[0] === 0xEB ? 144.8e6 : new DataView(f.data.buffer).getUint32(1); if (!deaf && to !== hz) { hz = to; allow = false; } } else on = f.data[0] === 68; } else if (f.cmd) params.push([f.cmd, f.data[0]]); else if (v94) take(f.data); else if (allow) setTimeout(() => air(f.data), 1500); } } };
 // the app from 0.94: it numbers the frames and tells what became of each; busy: they wait in it. broken: a write fails
 const v94 = location.hash.includes('v94'), params = [], fates = [];
-let busy = false, broken = false, why = 0;
+let hz = 144.8e6, deaf = false, busy = false, broken = false, why = 0;
 const take = f => { const n = fates.push(allow ? 0 : 2) - 1; if (!allow) why = 1; else setTimeout(function go() { if (busy) return setTimeout(go, 500); fates[n] = 1; air(f); }, 1500); };
 const write = tx.writeValueWithoutResponse; tx.writeValueWithoutResponse = async b => { if (broken) throw new Error('GATT'); return write(b); };
-setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent, ...(v94 ? [0, 0, fates.length, fates.slice(-15).reduce((a, x) => a * 4 + x, 0), why, +allow, 14480000] : [])].join(' ')))), 2000);
+setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent, ...(v94 ? [0, 0, fates.length, fates.slice(-15).reduce((a, x) => a * 4 + x, 0), why, +allow, hz / 10] : [])].join(' ')))), 2000);
 dev.name = 'UV5R TNC';
 dev.gatt = { connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async u => u.startsWith('00000002') ? tx : rx }) }), disconnect: () => dev.dispatchEvent(new Event('gattserverdisconnected')) };
 Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dev } });
@@ -66,7 +66,25 @@ if (location.hash.includes('kept')) {
   is('the next one transmitted, the first stays refused', marks()[0] === 'odvysíláno' && marks()[1].startsWith(v94 ? 'nevysláno' : 'nepotvrzeno: na rádiu musí být zdroj VFO'), marks().join('|'));
   sent = 0; await send('po hvezdicce', 7000);
   is('* on the radio: still seen', marks()[0] === 'odvysíláno', marks()[0]);
+  is('the frequency only where the radio can', $('dial').hidden === !v94);
   if (v94) {
+    const go = async v => { $('mhz').value = v; $('tune').requestSubmit(); await z(4000); };
+    await go('999'); is('a wrong frequency', $('note').classList.contains('bad') && hz === 144.8e6, told());
+    await go('145,825'); is('tuned, 0 needed there', hz === 145.825e6 && told().includes('145.825') && told().includes('klávesou 0') && !on, told());
+    allow = true; await send('na iss', 7000); is('transmits there', marks()[0] === 'odvysíláno', marks()[0]);
+    $('untune').click(); await z(4000); is('back', hz === 144.8e6 && told().includes('144.800') && $('mhz').value === '144.800' && !on, told() + $('mhz').value);
+    const chips = () => [...$('presets').children].map(x => x.textContent), chip = n => $('presets').children[n].firstChild;
+    is('presets', chips().join('|') === 'APRS EU144.800|APRS USA144.390|ISS145.825' && chip(0).getAttribute('aria-pressed') === 'true', chips().join('|'));
+    chip(1).click(); await z(4000); is('a preset tunes', hz === 144.39e6 && chip(1).getAttribute('aria-pressed') === 'true' && chip(0).getAttribute('aria-pressed') === 'false' && $('mhz').value === '144.390', told());
+    $('mhz').value = '433.5'; $('store').click(); $('fname').value = '<b>Moje</b>'; $('naming').requestSubmit();
+    is('saved, not tuned', chips()[3] === '<b>Moje</b>433.500×' && $('naming').hidden && hz === 144.39e6 && JSON.parse(localStorage.getItem('packet.freqs'))[0].hz === 433.5e6, chips()[3]);
+    chip(3).click(); await z(4000); is('the own one tunes', hz === 433.5e6, hz);
+    $('store').click(); is('its name is offered', $('fname').value === '<b>Moje</b>'); $('fname').value = 'Doma'; $('naming').requestSubmit();
+    is('renamed, not twice', chips().length === 4 && chips()[3] === 'Doma433.500×', chips().join('|'));
+    $('presets').children[3].lastChild.click(); is('deleted', chips().length === 3 && localStorage.getItem('packet.freqs') === '[]');
+    $('mhz').value = '1'; $('store').click(); is('a wrong one is not saved', $('naming').hidden && $('note').classList.contains('bad'));
+    $('mhz').value = '433.5'; $('untune').click(); await z(4000); is('back from a preset', hz === 144.8e6 && told().includes('144.800') && !on, told());
+    deaf = true; await go('433.5'); await z(16000); is('not confirmed: said', told().includes('nepotvrdilo') && !on, told()); deaf = false; allow = true;
     busy = true; await send('plny kanal', 60000);
     is('a busy channel: waits as long as the radio has it', marks()[0] === 'čeká v rádiu' && lit('tx'), marks()[0]);
     busy = false; await z(6000);

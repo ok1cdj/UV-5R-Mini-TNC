@@ -49,25 +49,36 @@ Raise `version` in `softtnc/manifest.json` and `APP_VERSION` in `softtnc/softtnc
 
   The page used to ask for 3 events during a connection. It does not any more.
 - **Transmitting.** The chip's one-tone generator, keyed bit by bit. Four frames can wait. Before each: no packet heard for 500 ms, then p-persistence.
+  The system transmits on the VFO only. From 0.94, with the source APRS or a typed frequency, the app puts that frequency into the VFO for the time of one packet (plain FM, no
+  shift, no tone) and then puts the VFO back; the system's TX lock is asked about that frequency. Only for a phone, after key 0. The cable has no such key, so it stays with the VFO.
 - **Frames** of 15 bytes and more without the FCS pass both ways, so connected mode works.
 
 ## KISS commands
 
-Port 0: data, TXDELAY, P and SLOTTIME. SetHardware (6) has three of its own, on the cable and over Bluetooth:
+Port 0: data, TXDELAY, P and SLOTTIME. SetHardware (6) has five of its own, on the cable and over Bluetooth:
 
 | Bytes | What |
 | --- | --- |
 | `D`, `d` | starts and ends a line of diagnostics, each 0.5 s on the cable and 2 s over Bluetooth |
 | `I240 6` | asks for a connection interval in ms, and events that may be skipped |
+| `0xEA` and 4 bytes | listens on that frequency: Hz, the highest byte first, 130 to 520 MHz (from 0.94) |
+| `0xEB` | back to the frequency chosen on the radio |
 
-The line is `D` and 21 numbers: ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
+`0xEA` and `0xEB` are those of [kiss-tnc-hw-cmd](https://github.com/islandmagic/kiss-tnc-hw-cmd); the descriptor `0x2901` of the characteristic written to says so (`Write KISS data:01`).
+Packets given before the command go out first, on the frequency before (10 s at most). The frequency is not kept, and it ends when the phone that set it goes, or with UP, DOWN or
+typed digits. Key 0 is for the frequency it was pressed on, so a phone that sets another one listens there and transmits after 0 again. The cable may transmit where it set the frequency itself.
+
+The line is `D` and 26 numbers (21 up to 0.93): ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
 blocks lost to battery readings, interval (ms), events skipped, frames without room, sources on channel 15, swing of the sound, samples filled in, samples filled in by the
-system, the latest a bit was keyed (0.01 ms), frames transmitted, repeated samples made a line, and BLUETOOTH in the menu (1 on, 2 its link left on).
+system, the latest a bit was keyed (0.01 ms), frames transmitted, repeated samples made a line, BLUETOOTH in the menu (1 on, 2 its link left on), data frames that came from the phone,
+what became of the last 15 of them (two bits each, the newest lowest: 0 waits, 1 sent, 2 refused), why the last refused one was (`NO_KEY0` and on in `softtnc.c`), whether the phone may
+transmit, and the frequency (10 Hz units).
 
 ## The page
 
 `docs/packet.js` is KISS and AX.25 frames, `docs/link.js` the connection (AX.25 2.0, modulo 8, two frames of 128 bytes under way, 8 tries), `docs/ble.js` Bluetooth, `docs/ui.js` the
-page, `docs/texts.js` its words. It does not answer stations that call it. A packet counts as transmitted when the radio's own count goes up.
+page, `docs/texts.js` its words. It does not answer stations that call it. From 0.94 the radio tells what became of each packet, and why; with older ones a packet counts as
+transmitted when the radio's own count goes up, so one refused just before can be taken for it.
 
 It is served by GitHub Pages from `docs/` at <https://uv5r-tnc.ok1cdj.com/>. Umami counts visits there; call signs, packets and the position are not sent there. The position comes from the browser, which may ask a service of its
 own for it.

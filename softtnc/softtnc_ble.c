@@ -24,7 +24,10 @@
 
 enum { IN_FIRST = 1, IN_MORE, IN_UP, IN_DOWN };
 // TO: to the TNC (the specification's TX), FROM: from it (its RX)
-enum { H_GAP = 1, H_NAME_DECL, H_NAME, H_SVC, H_TO_DECL, H_TO, H_FROM_DECL, H_FROM, H_CCCD, H_LAST = H_CCCD };
+enum { H_GAP = 1, H_NAME_DECL, H_NAME, H_SVC, H_TO_DECL, H_TO, H_TO_SAYS, H_FROM_DECL, H_FROM, H_CCCD, H_LAST = H_CCCD };
+
+// Up to 0.93 there was no H_TO_SAYS. A phone that kept that table turns the notifications on at 9 and expects them from 8
+enum { OLD_FROM = 8, OLD_CCCD = 9 };
 
 typedef struct {
 	// written in the controller's calls
@@ -39,6 +42,7 @@ typedef struct {
 	uint8_t  ans[ANSWERS][L2_MAX], ans_n;   // whole L2CAP frames
 	uint16_t sent;
 	uint32_t sent_ms, dropped;
+	bool     old;                        // such a phone
 	bool     up, listens, seen, asked, broken;
 	uint32_t out_r, out_w, in_r, in_w;
 	uint8_t  out[OUT], in[IN];
@@ -57,12 +61,13 @@ static const uint8_t V_NAMED[] = { 0x02, H_NAME, 0, 0x00, 0x2A };
 static const uint8_t V_NAME[] = { NAME };
 static const uint8_t V_SVC[]  = { UUID(1) };
 static const uint8_t V_TOD[]  = { 0x0C, H_TO, 0, UUID(2) };       // write, with an answer or without
+static const uint8_t V_SAYS[] = "Write KISS data:01";             // it can set the frequency: github.com/islandmagic/kiss-tnc-hw-cmd
 static const uint8_t V_FROMD[] = { 0x12, H_FROM, 0, UUID(3) };    // notify, read (always empty)
 
 typedef struct { uint16_t type; uint8_t n; const uint8_t *v; } Attr_t;   // type 0: the 16 bytes at v, and not readable
 static const Attr_t ATTR[H_LAST] = {
 	{ 0x2800, sizeof V_GAP, V_GAP }, { 0x2803, sizeof V_NAMED, V_NAMED }, { 0x2A00, sizeof V_NAME, V_NAME },
-	{ 0x2800, sizeof V_SVC, V_SVC }, { 0x2803, sizeof V_TOD, V_TOD }, { 0, 16, V_TOD + 3 },
+	{ 0x2800, sizeof V_SVC, V_SVC }, { 0x2803, sizeof V_TOD, V_TOD }, { 0, 16, V_TOD + 3 }, { 0x2901, sizeof V_SAYS - 1u, V_SAYS },
 	{ 0x2803, sizeof V_FROMD, V_FROMD }, { 0, 16, V_FROMD + 3 }, { 0x2902, 2, 0 },
 };
 
@@ -75,7 +80,7 @@ static void in(uint8_t kind, uint16_t handle, const uint8_t *p, unsigned n)
 	if (!b)
 		return;
 	w = b->w;
-	if ((uint16_t)(w - b->r) + n + 4u > IN_RING) {
+	if ((uint16_t)(w - b->r) + n + 4u > IN_RING - (kind < IN_UP ? 8u : 0u)) {   // room kept for a link's end and the next one's start
 		b->lost = 1;
 		return;
 	}
@@ -305,7 +310,9 @@ static void att(const uint8_t *p, unsigned n)
 		return;
 	case 0x12:                               // Write Request
 	case 0x52:                               // Write Command
-		if (a == H_CCCD && n >= 4u) {
+		if (a == H_CCCD || (a == OLD_CCCD && n == 5u))
+			s_b->old = a == OLD_CCCD;
+		if ((a == H_CCCD && n >= 4u) || (a == OLD_CCCD && n == 5u)) {
 			s_b->listens = p[3] & 1u;
 			if (!s_b->listens)
 				s_b->out_r = s_b->out_w;
@@ -396,7 +403,7 @@ static void pump(Ble_t *b, bool hold)                   // answers first, then t
 			pkt[6] = 4;
 			pkt[7] = 0;
 			pkt[8] = 0x1B;                   // Handle Value Notification
-			pkt[9] = H_FROM;
+			pkt[9] = b->old ? OLD_FROM : H_FROM;
 			pkt[10] = 0;
 			n += 7u;
 		} else
@@ -415,7 +422,7 @@ static void pump(Ble_t *b, bool hold)                   // answers first, then t
 static void link_up(Ble_t *b)
 {
 	b->up = true;
-	b->listens = b->skip = b->asked = false;
+	b->listens = b->skip = b->asked = b->old = false;
 	b->ans_n = b->l2_n = 0;
 	b->sent = b->done;
 	b->out_r = b->out_w;

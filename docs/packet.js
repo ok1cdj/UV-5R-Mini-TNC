@@ -134,8 +134,24 @@ export function fate(d) {
   if (d.length < 26) return null;
   const [came, bits, why, allowed, freq] = d.slice(21);
   const last = n => { const k = came - n; return k < 0 || k > 14 ? null : ['waits', 'sent', 'refused'][bits >> 2 * k & 3] ?? null; };
-  return { came, last, why, allowed: !!allowed, freq: (freq / 1e5).toFixed(3) };
+  return { came, last, why, allowed: !!allowed, hz: freq * 10, freq: (freq / 1e5).toFixed(3) };
 }
+
+// '144.8', '144,800' or '144800' (kHz) -> Hz, in the radio's steps of 10, or null outside 130 to 520 MHz
+export function parseFreq(t) {
+  const m = /^(\d{3})(?:[.,](\d{1,5}))?$|^(\d{6})$/.exec(String(t).trim());
+  const hz = !m ? 0 : m[3] ? +m[3] * 1000 : +m[1] * 1e6 + +(m[2] ?? '').padEnd(6, '0');
+  return hz >= 130e6 && hz <= 520e6 ? hz : null;
+}
+// The user's own presets as they were kept, [{ n: name, hz }]: what is not one is left out
+export function parsePresets(t) {
+  let a = null;
+  try { a = JSON.parse(t); } catch { /* damaged */ }
+  return (Array.isArray(a) ? a : []).filter(p => p && typeof p.n === 'string' && p.n.trim() && Number.isInteger(p.hz) && p.hz >= 130e6 && p.hz <= 520e6)
+    .slice(0, 20).map(p => ({ n: p.n.trim().slice(0, 16), hz: p.hz }));
+}
+// SetHardware of github.com/islandmagic/kiss-tnc-hw-cmd: listen there; null: back to what was chosen on the radio
+export const tune = hz => hz === null ? [0xEB] : [0xEA, hz >>> 24, hz >> 16 & 255, hz >> 8 & 255, hz & 255];
 
 // The app's diagnostics: "D 74087 162 ..." -> the numbers, or null
 export function diag(b) {
