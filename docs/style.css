@@ -89,6 +89,17 @@ textarea { display: block; resize: vertical; font-family: var(--mono); }
 #tform ::placeholder { color: #8fb3ae; opacity: 1; }
 #tform button { min-height: 2.75rem; border: 0; border-radius: .4rem; padding: 0 1rem; background: #2d484b; color: #e3ebe5; font: 700 1rem Roboto, "Noto Sans", system-ui, sans-serif; }
 
+.keys summary { padding: .7rem 0; cursor: pointer; }
+.keys details > div { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .4rem; }
+.keys span { display: inline-flex; border: 1px solid var(--line); border-radius: .4rem; background: var(--sheet); overflow: hidden; }
+.keys button { min-height: 2.75rem; padding: 0 .8rem; border: 0; background: none; }
+.keys button + button { border-left: 1px solid var(--line); min-width: 2.75rem; }
+.keys button:hover:enabled { background: var(--key); color: var(--on-key); }
+.keys code { margin-left: .4rem; font-family: var(--mono); color: inherit; opacity: .75; }
+#keyform label { flex: 1 1 9rem; }
+#keyform .check { display: flex; align-items: center; gap: .5rem; flex: 1 1 100%; }
+#keyform .check input { width: auto; min-height: 0; }
+
 #form { display: grid; gap: .8rem 1rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 .kinds, .wide, .buttons, .place { grid-column: 1 / -1; }
 @media (min-width: 23rem) { #form label:has(#pathpick) { grid-column: span 2; } }

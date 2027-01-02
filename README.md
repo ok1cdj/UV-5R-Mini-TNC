@@ -65,7 +65,7 @@ On 2026-12-29, outdoors on 144.800 MHz: 0.93 on Open UV-5R Mini 1.0.28, the web 
 - It was a weak spot for transmitting: 2 of 17 transmissions were heard back from a digipeater, and two other messages got no acknowledgement.
 
 **This is a beta.** It was tried on two NRFB radios, with SQ3A Edition 2.2.9b and 2.4.0 and with Open UV-5R Mini 1.0.28 and 1.0.29b. 0.94 was tried on SQ3A Edition 2.4.0 (receiving, transmitting from the web page on 144.800 with the VFO elsewhere, setting the frequency from the page) and on Open UV-5R Mini 1.0.29b (receiving, transmitting from the web page). Not tried: an NRF radio.
-The page's terminal was tried only with a test BBS on the IC-705. [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
+The page's terminal was tried with a test BBS on the IC-705, and by G4GBA with a real LinBPQ node and its BBS (GB7MXM, 0.94). [Tell me](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues) if you do.
 
 With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. The connection repeats the others, so the text arrives whole, but slower.
 
@@ -96,6 +96,18 @@ call sign. The browser remembers the position for the next time; empty the field
 **Stations and messages.** The Stations tab lists the stations and objects heard, kept in the browser for 90 days (mobile ones for an hour after they were last heard), and shows them on a map (the map needs the internet). *Message*
 at a station opens the conversation: a message is transmitted up to four times, until the station acknowledges it. The traffic can be saved to a file.
 
+**Terminal.** Under the terminal there are buttons with commands for a node and a BBS, as LinBPQ knows them; other systems may have different ones. Those with `…` only fill in the line, the others are
+sent at once. Add your own under *Your own commands*; they stay in the browser only.
+
+**It transmits but hears nothing?** Look at the third line of the radio's display. If it starts with `PC6`, press A/B once: that input needs the soldered wire, and the radio remembers the choice. From 0.95 the app asks before it goes there, and the page says when it is there. If it starts
+with `DAC`, press A/B twice, which starts the receiver again.
+
+**Connections** (0.95). Frames of a connection that wait in the radio go out in one transmission, so a program that sends several at once needs less time. Six can wait.
+Received ones with one wrong or missing bit are repaired, as APRS packets were before. Tried on one radio with a test BBS: up to three frames in one transmission.
+
+**PocketPacket.** [PocketPacket](https://github.com/BubsGarage/PocketPacket) for Android knows this Bluetooth service. Press 0 on the radio before you call: PocketPacket does not learn that the radio may not transmit
+and says only `NO ANSWER`. This is from its source code; not tried.
+
 **Other programs.** Packet Commander on an iPad receives through it. The Bluetooth service is that of
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), so others that know it should work; they were not tried.
 
@@ -118,7 +130,7 @@ an APRS or packet program.
 | 0 | lets the phone or the page transmit, or not any more: `BT+` |
 | MENU | receive filters, STD or FLAT; `+` with the repair of single bits |
 | `*` | empties the list and the counters |
-| A/B | the sound from the processor, or from a [soldered wire](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md) if the radio has one |
+| A/B | the sound from the processor (`DAC`), or, pressed twice, from a [soldered wire](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md) if the radio has one |
 | `#` | sends the received sound to the cable in place of KISS |
 | EXIT | leaves; the radio goes back to its settings |
 
@@ -128,6 +140,7 @@ an APRS or packet program.
   [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps).
 - [Bandit](https://github.com/cvhviz/Open-UV5R-Mini) by cvhviz: the received sound read inside the processor.
 - [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) by MegaTheLEGEND and contributors: the firmware, its AX.25 and its demodulator.
+- [Codgers Packet Terminal](https://codgerchat.org.uk/page3.htm) by Charles, G4GBA: the command buttons under the terminal and the advice when nothing is heard.
 - [APRS symbols](https://github.com/hessu/aprs-symbols/) by OH7LZB, on the page ([copyright](docs/aprs-symbols-license.txt)).
 
 ## Licence

@@ -63,7 +63,7 @@ Rádio ten den, s prvními 17 pakety.
 - Službě WXNOW v síti APRS došla zpráva, potvrdila ji a její odpověď dorazila.
 - Pro vysílání to bylo slabé místo: ze 17 vysílání se přes převaděč vrátila dvě a dvě další zprávy zůstaly bez potvrzení.
 
-**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a 2.4.0 a s Open UV-5R Mini 1.0.28 a 1.0.29b. Verze 0.94 je vyzkoušená na SQ3A Edition 2.4.0 (příjem, vysílání ze stránky na 144,800 s VFO naladěným jinam, nastavení kmitočtu ze stránky) a na Open UV-5R Mini 1.0.29b (příjem, vysílání ze stránky). Nevyzkoušené je rádio NRF. Terminál na stránce je vyzkoušený jen se zkušební BBS na IC-705. [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
+**Je to beta.** Vyzkoušená je na dvou rádiích NRFB, s SQ3A Edition 2.2.9b a 2.4.0 a s Open UV-5R Mini 1.0.28 a 1.0.29b. Verze 0.94 je vyzkoušená na SQ3A Edition 2.4.0 (příjem, vysílání ze stránky na 144,800 s VFO naladěným jinam, nastavení kmitočtu ze stránky) a na Open UV-5R Mini 1.0.29b (příjem, vysílání ze stránky). Nevyzkoušené je rádio NRF. Terminál na stránce je vyzkoušený se zkušební BBS na IC-705 a od G4GBA se skutečným nodem LinBPQ a jeho BBS (GB7MXM, verze 0.94). [Napište mi](https://github.com/ok1cdj/UV-5R-Mini-TNC/issues), když to zkusíte.
 
 S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajtů textu). Ostatní spojení zopakuje, takže text dorazí celý, jen pomaleji.
 
@@ -94,6 +94,18 @@ Prohlížeč si polohu pamatuje pro příště, vymazáním pole ji zapomene. P�
 **Stanice a zprávy.** Záložka Stanice ukazuje slyšené stanice a objekty, v prohlížeči zůstanou 90 dní (mobilní hodinu od posledního slyšení), a zobrazí je i na mapě (ta potřebuje internet). Tlačítko *Zpráva*
 u stanice otevře konverzaci: zpráva se vysílá nejvýš čtyřikrát, dokud ji stanice nepotvrdí. Provoz jde uložit do souboru.
 
+**Terminál.** Pod terminálem jsou tlačítka s příkazy pro node a BBS, jak je zná LinBPQ; jiné systémy je mohou mít jiné. Ta s `…` jen předvyplní řádek, ostatní se hned odešlou.
+Vlastní přidáte pod *Vlastní příkazy*, zůstanou jen v prohlížeči.
+
+**Vysílá, ale nic nepřijímá?** Podívejte se na třetí řádek displeje rádia. Když začíná `PC6`, stiskněte jednou A/B: tenhle vstup potřebuje připájený drát a rádio si volbu pamatuje. Od verze 0.95 se appka před přepnutím zeptá a stránka na tenhle vstup upozorní.
+Když začíná `DAC`, stiskněte A/B dvakrát, příjem se tím spustí znovu.
+
+**Spojení** (0.95). Rámce spojení, které čekají v rádiu, odejdou jedním vysíláním, takže program, který jich pošle víc najednou, potřebuje méně času. Čekat jich může šest.
+Přijaté rámce s jedním chybným nebo chybějícím bitem se opraví, jako dřív jen pakety APRS. Vyzkoušeno na jednom rádiu se zkušební BBS: až tři rámce v jednom vysílání.
+
+**PocketPacket.** [PocketPacket](https://github.com/BubsGarage/PocketPacket) pro Android tuhle službu Bluetooth zná. Před voláním stiskněte na rádiu 0: PocketPacket se nedozví, že rádio vysílat nesmí,
+a ohlásí jen `NO ANSWER`. Zjištěno z jeho zdrojového kódu, nevyzkoušené.
+
 **Jiné programy.** Packet Commander na iPadu přes appku přijímá. Služba Bluetooth je podle
 [aprs-specs](https://github.com/hessu/aprs-specs/blob/master/BLE-KISS-API.md), takže další programy, které ji znají, by měly fungovat; vyzkoušené nejsou.
 
@@ -116,7 +128,7 @@ nebo paket rádio zatím ne.
 | 0 | povolí a zakáže vysílání z telefonu a ze stránky: na chvíli ukáže kmitočet, pak `BT+` |
 | MENU | filtry příjmu STD nebo FLAT; `+` s opravou jednotlivých bitů |
 | `*` | smaže výpis a počítadla |
-| A/B | zvuk z procesoru, nebo z [připájeného drátu](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md), pokud ho rádio má |
+| A/B | zvuk z procesoru (`DAC`), nebo po dvojím stisku z [připájeného drátu](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md), pokud ho rádio má |
 | `#` | posílá do kabelu přijatý zvuk místo KISS |
 | EXIT | konec, rádio se vrátí ke svému nastavení |
 
@@ -126,6 +138,7 @@ nebo paket rádio zatím ne.
   [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps).
 - [Bandit](https://github.com/cvhviz/Open-UV5R-Mini), cvhviz: přijatý zvuk čtený uvnitř procesoru.
 - [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini), MegaTheLEGEND a další: firmware, jeho AX.25 a demodulátor.
+- [Codgers Packet Terminal](https://codgerchat.org.uk/page3.htm), Charles, G4GBA: tlačítka s příkazy pod terminálem a rada, když není nic slyšet.
 
 ## Licence
 

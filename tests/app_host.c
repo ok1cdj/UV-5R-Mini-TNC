@@ -252,6 +252,12 @@ static void phone_frame(const uint8_t *f, unsigned n)   /* a data frame in piece
 		to_radio(d, m + 3u);
 	}
 }
+static void ab(void)                   /* the other input: to the wire A/B is pressed twice */
+{
+	APP_USER.key(KEY_AB);
+	if (s_note == AB_ASK)
+		APP_USER.key(KEY_AB);
+}
 static unsigned keyed(const uint8_t *f, unsigned n)   /* how often it was in what went on the air since tx_n = 0 */
 {
 	Ax25Rx_t rx;
@@ -962,6 +968,19 @@ int main(int argc, char **argv)
 			APP_USER.key(KEY_MENU);
 		CHECK(s_fix && !s_flat, "MENU: STD+ within four presses");
 		CHECK(fix_sane(text, text_n - 2u) && !fix_sane(frame, len - 2u), "only plain text is repaired");
+		for (unsigned k = 0; k < 2u; k++) {      /* the second time the same as an I frame of a connection (0.95) */
+		if (k) {
+			uint16_t f;
+			text[21] = 0x4A;
+			CHECK(fix_sane(text, text_n - 2u), "an I frame is");
+			text[21] = 0x41;
+			CHECK(!fix_sane(text, text_n - 2u), "RR is not");
+			text[21] = 0x4A;
+			f = AX25_Fcs(text, text_n - 2u);
+			text[text_n - 2u] = (uint8_t)f;
+			text[text_n - 1u] = (uint8_t)(f >> 8);
+			m = same[0] = same[1] = other = none = places = 0;
+		}
 		AX25_TxStart(&t, text, text_n, 3, 2);
 		while ((l = AX25_TxNext(&t)) >= 0 && m < sizeof lv)
 			lv[m++] = (uint8_t)l;
@@ -989,6 +1008,7 @@ int main(int argc, char **argv)
 		printf("repair: %u places, %u wrong levels and %u missing bits mended, %u not, %u to something else\n", places, same[0], same[1],
 		       none, other);
 		CHECK(!other && same[0] + same[1] >= places * 95u / 100u, "repaired %u + %u of %u, %u wrong", same[0], same[1], places, other);
+		}
 
 		/* the whole way: a bit's worth of samples missing in a packet; and MENU: STD+, FLAT+, STD, FLAT */
 		tw_dual_init(&s_m->dual, DEMOD_RATE);
@@ -1051,8 +1071,22 @@ int main(int argc, char **argv)
 	/* 0.6: A/B, the DAC taken, the output opened behind the app's back, Bluetooth with the DAC closed, the choice kept */
 	{
 		uint32_t before;
+		if (wired)
+			ab();
+		APP_USER.key(KEY_AB);
+		CHECK(!s_wire && runs(false) && s_note == AB_ASK, "A/B once: asked, still the DAC");
+		noise_ms(8000);
+		CHECK(!s_note, "and the question goes");
+		APP_USER.key(KEY_AB);
+		CHECK(!s_wire && s_note == AB_ASK, "too late: asked again");
+		APP_USER.key(KEY_AB);
+		CHECK(s_wire && runs(true) && s_note == AB_WIRE, "twice: the wire");
+		APP_USER.key(KEY_AB);
+		CHECK(!s_wire && runs(false) && !s_note, "back with one press");
+		if (wired)
+			ab();
 		for (unsigned i = 0; i < 2; i++) {
-			APP_USER.key(KEY_AB);
+			ab();
 			wired = !wired;
 			CHECK(s_wire == wired && runs(wired) && !s_why, "A/B: %s", wired ? "the wire" : "the DAC");
 			before = s_frames;
@@ -1068,26 +1102,26 @@ int main(int argc, char **argv)
 			APP_USER.tick(true);
 		}
 		if (wired)
-			APP_USER.key(KEY_AB);
+			ab();
 		noise_ms(100);
 		r_con1 |= DAC_RIGHT;
 		noise_ms(20);
 		CHECK(!(r_con1 & DAC_LET) && (r_con1 & 1u << 25), "the output let go of again");
-		APP_USER.key(KEY_AB);
+		ab();
 		dac_taken = true;
-		APP_USER.key(KEY_AB);
+		ab();
 		CHECK(s_why && !strcmp(s_why, "NO DAC") && !wire_tap, "the DAC taken: said so");
 		noise_ms(300);
-		APP_USER.key(KEY_AB);
+		ab();
 		CHECK(!s_why && runs(true), "and the wire can still be chosen");
 		dac_taken = false;
 		r_con1 &= ~DAC_RIGHT;
 		gBtLe.step = 6;
-		APP_USER.key(KEY_AB);
+		ab();
 		CHECK(s_why && !wire_tap, "closed, with Bluetooth on: not opened");
-		APP_USER.key(KEY_AB);
+		ab();
 		r_con1 |= DAC_RIGHT;
-		APP_USER.key(KEY_AB);
+		ab();
 		CHECK(!s_why && runs(false), "open, with Bluetooth on: used");
 		gBtLe.step = 0;
 
@@ -1292,18 +1326,18 @@ int main(int argc, char **argv)
 		noise_ms(7500);
 		CHECK(!cable_n && phone_n > 100u, "diagnostics to the phone alone");
 		{
-			unsigned lines = 0, v[26], got = 0;
+			unsigned lines = 0, v[29], got = 0;
 			for (uint32_t i = 0; i + 3u < phone_n; i++)
 				if (phone[i] == FEND && phone[i + 1u] == K_HARD) {
 					char *t = (char *)phone + i + 3u, *end;
-					for (got = 0; got < 26u; got++, t = end) {
+					for (got = 0; got < 29u; got++, t = end) {
 						v[got] = (unsigned)strtoul(t, &end, 10);
 						if (end == t)
 							break;
 					}
 					lines++;
 				}
-			CHECK(lines == 3 && got == 26 && !v[21] && !v[24] && v[25] == s_freq && v[10] == 510 && v[11] == 2 && !v[12] && !v[13] && v[14] > 50u, "%u lines of %u numbers: %u %u %u %u %u", lines, got, v[21], v[22], v[23], v[24], v[25]);
+			CHECK(lines == 3 && got == 29 && v[26] == s_wire && !v[21] && !v[24] && v[25] == s_freq && v[10] == 510 && v[11] == 2 && !v[12] && !v[13] && v[14] > 50u, "%u lines of %u numbers: %u %u %u %u %u", lines, got, v[21], v[22], v[23], v[24], v[25]);
 		}
 		phone_kiss("d");
 		noise_ms(500);
@@ -1353,17 +1387,176 @@ int main(int argc, char **argv)
 				CHECK(s_frames == h + 1u, "and heard");
 			}
 
-			/* five at once: four wait and go out in their order, each once, the fifth is refused */
+			/* five UI frames at once: all wait, and each is keyed by itself */
 			tx_n = 0;
 			den = s_den;
 			for (unsigned i = 0; i < 5; i++)
 				phone_frame(five[i], five_n);
-			noise_ms(20);
-			CHECK(s_qn == 4 || (s_qn == 3 && tx_count == tx0 + 3u), "four wait: %u", s_qn);
-			noise_ms(8000);
-			CHECK(tx_count >= tx0 + 6u && s_den >= den && !s_qn, "all out: %u", (unsigned)(tx_count - tx0));
-			for (unsigned i = 0; i < 4; i++)
+			noise_ms(9000);
+			CHECK(tx_count == tx0 + 7u && s_den == den && !s_qn && s_batch == 1, "all out, five keyings: %u", (unsigned)(tx_count - tx0));
+			for (unsigned i = 0; i < 5; i++)
 				CHECK(keyed(five[i], five_n) == 1, "number %u once", i + 1u);
+
+			/* 0.95: a window of a connection in one keying, what may not go with it in others */
+			{
+				static uint8_t w[8][150];
+				const unsigned W = 144;              /* 128 bytes of text, without the FCS */
+				uint32_t was, txn, no;
+				for (unsigned i = 0; i < 8; i++) {
+					memcpy(w[i], sabm, 14);
+					w[i][14] = (uint8_t)(i << 1);    /* I, S i */
+					w[i][15] = 0xF0;
+					for (unsigned j = 16; j < W; j++)
+						w[i][j] = (uint8_t)('A' + (i * 7u + j) % 50u);
+				}
+#define BUSY()     play(0, 0, 60, 0)                 /* flags: nothing is keyed for half a second */
+#define START()    (BUSY(), was = tx_count, txn = s_txn, no = s_pn, den = s_den, tx_n = 0)
+				START();
+				for (unsigned i = 0; i < 4; i++)
+					phone_frame(w[i], W);
+				sabm[14] = 0x11;                     /* and RR with P behind them, as PocketPacket asks when its time is up */
+				phone_frame(sabm, 15);
+				noise_ms(20);
+				CHECK(s_qn == 5 && tx_count == was, "a window and RR wait: %u", s_qn);
+				noise_ms(9000);
+				CHECK(tx_count == was + 1u && s_txn == txn + 5u && !s_qn && s_batch == 5, "one keying: %u, %u frames", (unsigned)(tx_count - was), (unsigned)(s_txn - txn));
+				for (unsigned i = 0; i < 4; i++)
+					CHECK(keyed(w[i], W) == 1, "I %u once", i);
+				CHECK(keyed(sabm, 15) == 1, "RR once");
+				CHECK(s_pn == no + 5u && (s_pout & 0x3FFu) == 0x155u, "each told as sent: %x", (unsigned)(s_pout & 0x3FFu));
+				/* the line goes on over the joints: not one flag broken, 3 between two frames */
+				{
+					unsigned at = 0, flags = 0, run = 0;
+					uint8_t sr = 0;
+					bool last = true;
+					for (unsigned i = 0; i < tx_n; i++) {
+						sr = (uint8_t)(sr >> 1 | (tx_lv[i] == last) << 7);
+						last = tx_lv[i];
+						if (sr == 0x7E) {
+							run = flags && i - at == 8u ? run + 1u : 1u;
+							if (run > 3u && flags > 45u && i < tx_n - 1u)
+								CHECK(false, "more than three flags at bit %u", i);
+							at = i;
+							flags++;
+						}
+					}
+					CHECK(flags == 45u + 4u * 3u + 3u, "flags: 45, 3 at each joint, 3 at the end: %u", flags);
+				}
+
+				START();                             /* six wait, the seventh is refused; 700 bytes: four of these and the rest */
+				for (unsigned i = 0; i < 7; i++)
+					phone_frame(w[i], W);
+				noise_ms(20);
+				CHECK(s_qn == 6 && s_den == den + 1u && s_pwhy == NO_ROOM, "six wait: %u", s_qn);
+				noise_ms(12000);
+				CHECK(tx_count == was + 2u && s_txn == txn + 6u && s_batch == 2, "four and two: %u keyings, %u last", (unsigned)(tx_count - was), s_batch);
+
+				START();                             /* a UI frame between: on its own, in its place */
+				phone_frame(w[0], W);
+				phone_frame(five[0], five_n);
+				phone_frame(w[1], W);
+				phone_frame(w[2], W);
+				noise_ms(9000);
+				CHECK(tx_count == was + 3u && s_txn == txn + 4u && s_batch == 2, "I, UI, I and I: %u keyings", (unsigned)(tx_count - was));
+
+				START();                             /* the cable's and the phone's: never in one */
+				host_kiss(0x00, w[0], W);
+				phone_frame(w[1], W);
+				phone_frame(w[2], W);
+				noise_ms(9000);
+				CHECK(tx_count == was + 2u && s_txn == txn + 3u && s_batch == 2, "the cable, then the phone: %u keyings", (unsigned)(tx_count - was));
+
+				{
+					uint8_t d100 = 100, d30 = 30;    /* TXDELAY 1 s: 5 s are reached by the time, not by the bytes */
+					host_kiss(0x01, &d100, 1);
+					START();
+					for (unsigned i = 0; i < 5; i++)
+						phone_frame(w[i], 115);
+					noise_ms(12000);
+					CHECK(tx_count == was + 1u && s_batch == 5, "5 of 117 bytes and 1 s, just 5 s: %u keyings, %u", (unsigned)(tx_count - was), s_batch);
+					START();
+					for (unsigned i = 0; i < 5; i++)
+						phone_frame(w[i], 116);
+					noise_ms(12000);
+					CHECK(tx_count == was + 2u && s_batch == 1, "a byte more in each: over 5 s, %u keyings, %u", (unsigned)(tx_count - was), s_batch);
+					host_kiss(0x01, &d30, 1);
+				}
+
+				START();                             /* the radio refuses: all of them are told so */
+				phone_frame(w[0], W);
+				phone_frame(w[1], W);
+				tx_refuse = "TX LOCK";
+				noise_ms(3000);
+				CHECK(tx_count == was && !s_qn && s_den == den + 2u && (s_pout & 15u) == (P_REFUSED << 2 | P_REFUSED), "both refused: %x", (unsigned)(s_pout & 15u));
+				tx_refuse = 0;
+
+				/* the phone in the middle of the next frame: waited for; when it stops there, half a second */
+				for (unsigned stops = 0; stops < 2; stops++) {
+					uint32_t at;
+					BUSY();
+					noise_ms(1500);                  /* the channel is free again */
+					was = tx_count, txn = s_txn, tx_n = 0;
+					phone_frame(w[0], 40);
+					ASK(0x52, H_TO, 0, 0xC0, 0x00, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17);
+					at = SYSTEM_Ms();
+					if (!stops) {
+						for (unsigned i = 0; i < 4; i++) {   /* slower than MORE_MS in all, each piece in time */
+							noise_ms(300);
+							ASK(0x52, H_TO, 0, 1, 2, 3, 4, 5, 6, 7, 8);
+						}
+						noise_ms(300);
+						CHECK(tx_count == was && s_qn == 1, "waited for the rest");
+						ASK(0x52, H_TO, 0, 0xC0);
+						noise_ms(4000);
+						CHECK(tx_count == was + 1u && !s_qn, "then sent: %u", (unsigned)(tx_count - was));
+					} else {
+						noise_ms(400);
+						CHECK(tx_count == was, "still waiting");
+						while (tx_count == was && SYSTEM_Ms() - at < 5000u)
+							noise_ms(20);
+						CHECK(tx_count == was + 1u && SYSTEM_Ms() - at < 2500u && s_txn == txn + 1u, "the phone stopped: sent after %u ms", (unsigned)(SYSTEM_Ms() - at));
+						ASK(0x52, H_TO, 0, 0xC0);        /* the end of the piece of a frame */
+						noise_ms(3000);
+					}
+				}
+				BUSY();                              /* two whole ones, the second 300 ms late in its middle: one keying */
+				noise_ms(1500);
+				was = tx_count, txn = s_txn, tx_n = 0;
+				phone_frame(w[0], W);
+				{
+					uint8_t half[20] = { 0xC0, 0 }, d[23] = { 0x52, H_TO, 0 };
+					memcpy(half + 2, w[1], 18);
+					memcpy(d + 3, half, 20);
+					to_radio(d, 23);
+					noise_ms(300);
+					for (unsigned at = 18; at < W; at += 20u) {
+						unsigned m = W - at < 20u ? W - at : 20u;
+						memcpy(d + 3, w[1] + at, m);
+						to_radio(d, 3u + m);
+					}
+					ASK(0x52, H_TO, 0, 0xC0);
+				}
+				noise_ms(5000);
+				CHECK(tx_count == was + 1u && s_txn == txn + 2u && s_batch == 2 && keyed(w[0], W) == 1 && keyed(w[1], W) == 1,
+				      "the late second one went along: %u keyings", (unsigned)(tx_count - was));
+
+				/* the phone's pace, for the diagnostics */
+				BUSY();
+				phone_frame(w[0], 40);
+				s_bin_gap = 0;
+				noise_ms(300);
+				phone_frame(w[1], 40);
+				noise_ms(20);
+				CHECK(s_bin_gap >= 250u && s_bin_gap <= 400u, "300 ms between two: %u", (unsigned)s_bin_gap);
+				noise_ms(6000);
+				s_bin_gap = 0;
+				phone_frame(five[0], five_n);
+				noise_ms(20);
+				CHECK(s_bin_gap < 50u, "a pause with nothing waiting is not counted: %u", (unsigned)s_bin_gap);
+				noise_ms(3000);
+				sabm[14] = 0x3F;
+				tx0 = tx_count - 6u;
+			}
 
 			/* 0 again: what waits goes, nothing more is keyed */
 			host_kiss(0x00, five[0], five_n);        /* the PC's stays */

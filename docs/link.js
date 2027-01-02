@@ -4,7 +4,7 @@
 import { frame, parseCall } from './packet.js';
 
 const PACLEN = 128;                  // bytes of text in a frame: about a second on the air
-const WINDOW = 2;                    // frames under way without an answer; the radio holds four, an answer needs room too
+const WINDOW = 2;                    // frames under way without an answer; the radio holds six (four up to 0.94), an answer needs room too
 const RETRIES = 8;
 const ACK_WAIT = 600;                // ms for another frame, or for text of ours, before an answer goes out alone
 const ANSWER = 8000;                 // ms for the other side to answer, over the time on the air: Bluetooth, a busy channel, its own wait
@@ -179,7 +179,10 @@ export class Link {
 
   supervisory(p) {
     this.busy = p.type === 'RNR';
-    if (p.command && p.pf) this.ack(true);
+    if (p.command && p.pf) {
+      this.rejected = false;       // what is missing comes again now; lost once more, it is said once more, or the other side waits for its timer
+      this.ack(true);
+    }
     if (!p.command && p.pf && this.polling) {
       this.polling = false;
       this.vs = this.va;

@@ -58,15 +58,26 @@ function solo() {
   assert.deepEqual(take(), ['61r']);
   from(0x31, null, true);                                              // RR 1 as a command with P: asked how far we are
   assert.deepEqual(take(), ['71r']);
+  from(0x28, enc('five'));                                             // S4: S3 is missing
+  from(0x2A, enc('six'));
+  assert.deepEqual(take(), ['69r']);                                   // REJ 3, once
+  from(0x31, null, true);                                              // asked again
+  assert.deepEqual(take(), ['71r']);
+  from(0x28, enc('five'));                                             // S3 is lost again: said again, not left to its timer
+  assert.deepEqual(take(), ['69r']);
+  from(0x26, enc('four'));
+  w.run(1000);
+  assert.deepEqual(take(), ['81r']);
+  assert.equal(dec(got), 'onetwothreefour');
   l.write(enc('x'.repeat(300)));                                       // three frames, two at a time
-  assert.deepEqual(take(), ['62c', '64c']);
+  assert.deepEqual(take(), ['82c', '84c']);
   from(0x25, null, false);                                             // RNR 1: it can't take more, and has none of them
   w.run(9000);
-  assert.deepEqual(take(), ['71c']);                                   // asked: RR, P
+  assert.deepEqual(take(), ['91c']);                                   // asked: RR, P
   from(0x51, null, false);                                             // RR 2, F: only the first came
-  assert.deepEqual(take(), ['64c', '66c']);
+  assert.deepEqual(take(), ['84c', '86c']);
   from(0x49, null, false);                                             // REJ 2: again from 2
-  assert.deepEqual(take(), ['64c', '66c']);
+  assert.deepEqual(take(), ['84c', '86c']);
   from(0x81, null, false);                                             // RR 4
   assert.equal(l.waiting, 0);
   l.receive(parse(frame({ to: 'OK1CDJ-1', from: 'OK0XXX', ctl: 0x53 })));   // somebody else's DISC

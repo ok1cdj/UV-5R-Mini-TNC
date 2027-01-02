@@ -48,9 +48,14 @@ Raise `version` in `softtnc/manifest.json` and `APP_VERSION` in `softtnc/softtnc
   | 0.91, 6 | 23 of 29 | 22 of 25 |
 
   The page used to ask for 3 events during a connection. It does not any more.
-- **Transmitting.** The chip's one-tone generator, keyed bit by bit. Four frames can wait. Before each: no packet heard for 500 ms, then p-persistence.
+- **Transmitting.** The chip's one-tone generator, keyed bit by bit. Six frames can wait (four up to 0.94). Before each keying: no packet heard for 500 ms, then p-persistence.
   The system transmits on the VFO only. From 0.94, with the source APRS or a typed frequency, the app puts that frequency into the VFO for the time of one packet (plain FM, no
   shift, no tone) and then puts the VFO back; the system's TX lock is asked about that frequency. Only for a phone, after key 0. The cable has no such key, so it stays with the VFO.
+- **Several frames in one keying** (0.95). Frames of a connection that wait one after another go out together: TXDELAY once, three flags between two, up to 700 bytes and 5 s. UI frames
+  (APRS) go each by itself, and the cable's never with the phone's. A keying waits only for the rest of a frame
+  the phone is in the middle of, up to 0.5 s after its last bytes. It does not wait for frames not begun.
+  A window of four frames of 128 bytes that waits whole takes about 4.5 s on the air, one by one about 6.8 s.
+- **The repair** of one wrong or missing bit is for UI frames and, from 0.95, for I frames of a connection. Only those with plain text (ASCII) are repaired.
 - **Frames** of 15 bytes and more without the FCS pass both ways, so connected mode works.
 
 ## KISS commands
@@ -68,11 +73,12 @@ Port 0: data, TXDELAY, P and SLOTTIME. SetHardware (6) has five of its own, on t
 Packets given before the command go out first, on the frequency before (10 s at most). The frequency is not kept, and it ends when the phone that set it goes, or with UP, DOWN or
 typed digits. Key 0 is for the frequency it was pressed on, so a phone that sets another one listens there and transmits after 0 again. The cable may transmit where it set the frequency itself.
 
-The line is `D` and 26 numbers (21 up to 0.93): ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
+The line is `D` and 29 numbers (26 in 0.94, 21 up to 0.93): ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
 blocks lost to battery readings, interval (ms), events skipped, frames without room, sources on channel 15, swing of the sound, samples filled in, samples filled in by the
 system, the latest a bit was keyed (0.01 ms), frames transmitted, repeated samples made a line, BLUETOOTH in the menu (1 on, 2 its link left on), data frames that came from the phone,
 what became of the last 15 of them (two bits each, the newest lowest: 0 waits, 1 sent, 2 refused), why the last refused one was (`NO_KEY0` and on in `softtnc.c`), whether the phone may
-transmit, and the frequency (10 Hz units).
+transmit, the frequency (10 Hz units), whether the input is the soldered wire, the longest wait for more bytes from the phone since the last line (ms; within a frame, or while one of its
+frames waits; up to 3 s, none over a transmission), and how many frames the last keying had.
 
 ## The page
 

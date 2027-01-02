@@ -33,7 +33,7 @@ const v94 = location.hash.includes('v94'), params = [], fates = [];
 let hz = 144.8e6, deaf = false, busy = false, broken = false, why = 0;
 const take = f => { const n = fates.push(allow ? 0 : 2) - 1; if (!allow) why = 1; else setTimeout(function go() { if (busy) return setTimeout(go, 500); fates[n] = 1; air(f); }, 1500); };
 const write = tx.writeValueWithoutResponse; tx.writeValueWithoutResponse = async b => { if (broken) throw new Error('GATT'); return write(b); };
-setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent, ...(v94 ? [0, 0, fates.length, fates.slice(-15).reduce((a, x) => a * 4 + x, 0), why, +allow, hz / 10] : [])].join(' ')))), 2000);
+setInterval(() => on && note(P.kiss(6, E('D ' + [...Array(18).fill(1), sent, ...(v94 ? [0, 0, fates.length, fates.slice(-15).reduce((a, x) => a * 4 + x, 0), why, +allow, hz / 10, ...(location.hash.includes('wire') ? [1, 0, 1] : [])] : [])].join(' ')))), 2000);
 dev.name = 'UV5R TNC';
 dev.gatt = { connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async u => u.startsWith('00000002') ? tx : rx }) }), disconnect: () => dev.dispatchEvent(new Event('gattserverdisconnected')) };
 Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dev } });
@@ -51,6 +51,11 @@ if (location.hash.includes('kept')) {
   is('the place kept, asked for in one spot only', $('place').value === '50.08354, 14.42211' && $('here').hidden && $('locate').textContent === 'Zjistit znovu' && $('found').textContent.includes('±12 m') && !asks, $('found').textContent);
   is('the path kept, as a preset', $('pathpick').value === 'WIDE1-1,WIDE2-1' && $('pathrow').hidden, $('pathpick').value);
   is('build at the foot', /^build (nezveřejněná verze|[0-9a-f]{7,} · \d{4}-\d\d-\d\d \d\d:\d\d UTC)$/.test($('build').textContent), $('build').textContent);
+  is('no errors', !errs.length, errs.join('; '));
+  end();
+} else if (location.hash.includes('wire')) {      // the app from 0.95 on its other input
+  $('connect').click(); await z(3000);
+  is('told that it listens to the wire', $('note').classList.contains('bad') && $('note').textContent.includes('A/B') && lit('bt'), $('note').textContent);
   is('no errors', !errs.length, errs.join('; '));
   end();
 } else if (location.hash.includes('fate')) {      // what became of a packet, with the app 0.93 and with 0.94 (#fate-v94)
@@ -90,6 +95,10 @@ if (location.hash.includes('kept')) {
     busy = false; await z(6000);
     is('and then transmitted', marks()[0] === 'odvysíláno' && !lit('tx'), marks()[0]);
   }
+  // nobody answers and nothing was heard at all
+  $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok9xxx'; $('lgo').click(); await z(20000);
+  is('nothing heard: not said at once', lit('bt') && !screen().includes('A/B'), screen()); await z(50000);
+  is('said at the fourth call, once', screen().split('zmáčkni jednou A/B').length === 2, screen()); $('lgo').click(); await z(200); $('lgo').click(); await z(8000);
   // the connection's frames are not watched: they must not count for the next packet
   n = 0; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(40000);
   is('connected', lit('con'), screen()); $('line').value = 'l'; $('lsend').click(); await z(40000); $('line').value = 'b'; $('lsend').click(); await z(60000);
@@ -200,10 +209,19 @@ if (location.hash.includes('kept')) {
     allow = true; $('autoack').click(); had = N(); await say2('OK1XYZ-9', ':OK1CDJ-7 :samo{6'); await z(3000);
     is('not into the digipeaters', N() === had); await z(9000);
     is('acknowledged by itself when allowed, once', N() === had + 1 && $('log').querySelector('.tx p').textContent === ':OK1XYZ-9 :ack6', String(N() - had)); $('autoack').click(); pick('status');
+    is('command buttons off without a connection', [...document.querySelectorAll('#keys [data-go]')].every(b => b.disabled));
     allow = false; $('lme').value = 'ok1cdj'; $('lpeer').value = 'ok0nag-1'; $('lgo').click(); await z(14000);
     is('told that the radio does not transmit', screen().includes('neodvysílalo'), screen());
     allow = true; await z(60000);
     is('connected to the BBS', lit('con') && screen().includes('Žluťoučký kůň.\nB konec'), screen());
+    const key = c => [...document.querySelectorAll('#keys [data-go]')].find(b => b.dataset.go === c), said = () => [...$('screen').querySelectorAll('.mine')].map(x => x.textContent.trim());
+    is('command buttons on with the connection', !key('L').disabled && !key('BYE').disabled && key('L').textContent === 'Nové zprávyL', key('L').textContent);
+    key('SP ').click(); is('SP: filled in, not sent', $('line').value === 'SP ' && !said().length); $('line').value = '';
+    key('INFO').click(); await z(40000); is('INFO: sent', said().join() === 'INFO' && screen().includes('<i>INFO</i>'), said().join());
+    const own = (n, c, more) => { $('keyadd').click(); $('keyname').value = n; $('keytext').value = c; $('keymore').checked = more; $('keyform').requestSubmit(); };
+    own('<b>Počasí</b>', 'WX', false); own('Čti', 'R', true);
+    is('own commands kept, no HTML in them', kept('keys') === '[{"n":"<b>Počasí</b>","c":"WX","more":false},{"n":"Čti","c":"R ","more":true}]' && !$('keys').querySelector('b') && $('keyform').hidden && !key('WX').disabled, kept('keys'));
+    key('WX').nextSibling.click(); is('one deleted', !key('WX') && JSON.parse(kept('keys')).length === 1, kept('keys'));
     $('line').value = '<b>q</b>'; $('lsend').click(); await z(90);
     is('STA lamp while it waits', lit('sta')); await z(90000);
     is('the answer whole, no HTML in it', screen().includes('<i><b>q</b></i> '.repeat(20)) && !$('screen').querySelector('b,i') && !lit('sta'), screen());
@@ -223,6 +241,7 @@ if (location.hash.includes('kept')) {
     is('the BBS closed it', !lit('con') && screen().trim().endsWith('Stanice spojení ukončila.'), screen());
     is('the link left as it is', !asked.length, asked.join());
     $('lgo').click(); await z(30000); $('connect').click(); await z(200);
+    is('something was heard: no word about A/B', !screen().includes('A/B'));
     is('the radio gone', !lit('bt') && !lit('con') && screen().trim().endsWith('spojení je pryč.'), screen());
     is('pieces of 20 bytes', longest === 20, String(longest));
     is('no errors', !errs.length, errs.join('; '));

@@ -1,7 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Kiss, diag, fate, frame, head, kiss, message, parse, parseCall, parseFreq, parsePlace, parsePresets, position, status, text, tune } from '../docs/packet.js';
+import { Kiss, diag, fate, frame, head, kiss, message, parse, parseCall, parseFreq, parseKeys, parsePlace, parsePresets, position, status, text, tune } from '../docs/packet.js';
 
 const all = Uint8Array.from({ length: 256 }, (_, i) => i);
 for (const size of [1, 7, 20, 600]) {            // any pieces
@@ -36,6 +36,8 @@ assert.deepEqual(['144.8', '144,800', '144800', '145.825', '433.50005', '520'].m
 for (const bad of ['', '129.9', '520.1', '14480', 'x', '144.8 MHz']) assert.equal(parseFreq(bad), null);
 assert.deepEqual([tune(145827112), tune(null)], [[0xEA, 0x08, 0xB1, 0x25, 0x28], [0xEB]]);
 for (const bad of [null, '', '{', '{}', '[null,1,{"n":"","hz":144800000},{"n":"x","hz":1},{"n":5,"hz":144800000}]']) assert.deepEqual(parsePresets(bad), []);
+for (const bad of [null, '', '{', '{}', '[null,1,{"n":"","c":"L"},{"n":"x","c":" "},{"n":5,"c":"L"}]']) assert.deepEqual(parseKeys(bad), []);
+assert.deepEqual(parseKeys('[{"n":" WX ","c":"WX"},{"n":"Cti","c":"R ","more":1}]'), [{ n: 'WX', c: 'WX', more: false }, { n: 'Cti', c: 'R ', more: true }]);
 assert.deepEqual(parsePresets('[{"n":" Doma ","hz":433500000}]'), [{ n: 'Doma', hz: 433.5e6 }]);
 const old = Array(21).fill(1), x = fate([...old, 5, 0b010010, 1, 1, 14480000]);      // 5 came: the last refused, the one before waits, before it sent
 assert.equal(fate(old), null);

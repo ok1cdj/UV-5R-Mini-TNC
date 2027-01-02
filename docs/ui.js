@@ -1,5 +1,5 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
-import { DATA, HARD, ack, diag, fate, frame, head, message, parse, parseCall, parseFreq, parsePlace, parsePresets, position, status, text, tune } from './packet.js';
+import { DATA, HARD, ack, diag, fate, frame, head, message, parse, parseCall, parseFreq, parseKeys, parsePlace, parsePresets, position, status, text, tune } from './packet.js';
 import { Messages } from './messages.js';
 import { Stations, read, via } from './aprs.js';
 import { icon } from './symbols.js';
@@ -27,6 +27,8 @@ let tunedTo = 0;                      // Hz the radio last said, 0: nothing yet
 const PRESETS = [{ n: 'APRS EU', hz: 144.8e6 }, { n: 'APRS USA', hz: 144.39e6 }, { n: 'ISS', hz: 145.825e6 }];
 let own = parsePresets(keep.get('freqs'));    // the user's
 let naming = 0;                       // Hz that waits for its name
+let keys = parseKeys(keep.get('keys'));       // the user's own command buttons
+let quiet = true;                     // no packet received since the radio was connected
 let bars = [];                       // { at, ms, tx }
 const t = (k, ...a) => TEXTS[lang][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 
@@ -80,6 +82,7 @@ function state(n) {
   $('send').disabled = $('four').disabled = $('lgo').disabled = !n;
   base = null;
   asking = knows = stale = false;
+  quiet = true;
   $('dial').hidden = true;
   tuning = null;
   tunedTo = 0;
@@ -115,6 +118,7 @@ function speak() {
   mark.textContent = BUILD.hash || t('noBuild');
   if (BUILD.hash) Object.assign(mark, { href: 'https://github.com/ok1cdj/UV-5R-Mini-TNC/commit/' + BUILD.hash, target: '_blank', rel: 'noopener' });
   $('build').replaceChildren('build ', mark, BUILD.time ? ` · ${BUILD.time} UTC` : '');
+  commands();
   linkText();
   kinds();
   roll();
@@ -174,6 +178,7 @@ function onframe({ cmd, data }) {
     return;
   }
   if (cmd !== DATA) return;
+  quiet = false;
   const p = parse(data);
   heard++;
   bar(data.length, false);
@@ -236,7 +241,8 @@ function counted(d) {
   if (first) {
     knows = !!f;
     passed = f?.came ?? 0;
-    say(!f ? 'readyOld' : f.allowed ? 'readyOn' : 'readyOff', false, f?.freq);
+    if (f?.wire) say('onWire', true);
+    else say(!f ? 'readyOld' : f.allowed ? 'readyOn' : 'readyOff', false, f?.freq);
   } else if (f) {                    // from 0.94: each frame has its number
     for (const w of [...waiting]) {
       const s = f.last(w.no);
@@ -440,6 +446,7 @@ function linkText() {
   $('lgo').textContent = t({ off: 'call', closing: 'hangNow' }[s] ?? 'hang');
   $('lform').toggleAttribute('data-up', s !== 'off');
   $('line').disabled = $('lsend').disabled = s !== 'up';
+  for (const b of $('keys').querySelectorAll('[data-go]')) b.disabled = s !== 'up';
 }
 
 function linked(s, why) {
@@ -466,8 +473,9 @@ $('lform').onsubmit = e => {
     for (const f of ['lme', 'lpeer', 'lpath']) keep.set(f, $(f).value);
     used('nodes', peer);
     decode = new TextDecoder();
-    let first = true;
+    let first = true, calls = 0;
     link = new Link({ me, peer, path, onstate: linked, ondata: b => put(shown(b)), send: f => {
+      if (link?.state === 'connecting' && ++calls === 4 && quiet) put(t('hearsNothing'), 'info');
       if (!first) return pass(f);
       first = false;                 // does the radio transmit at all?
       transmit(f, { ms: 12000, out: (ok, why) => { if (!ok && why !== 'lostLink') put(knows ? t('noTxWhy', t(why)) : t('noTx'), 'info'); } }).catch(failed);
@@ -476,13 +484,73 @@ $('lform').onsubmit = e => {
     link.connect();
   } catch (x) { failed(x); }
 };
+function typed(v) {
+  if (!link?.write(new TextEncoder().encode(v + '\r'))) return false;
+  put(v, 'mine');
+  lamps();
+  return true;
+}
 $('tform').onsubmit = e => {
   e.preventDefault();
-  const v = $('line').value;
-  if (!link?.write(new TextEncoder().encode(v + '\r'))) return;
-  put(v, 'mine');
-  $('line').value = '';
-  lamps();
+  if (typed($('line').value)) $('line').value = '';
+};
+
+// Command buttons, an idea of Charles, G4GBA (codgerchat.org.uk). The commands are those of BPQ; more: filled in, the user ends it
+const NODE = ['BBS', 'INFO', 'NODES', 'PORTS', 'ROUTES', 'USERS', 'MHEARD', '?', 'BYE'].map(c => ({ c }));
+const BBS = [['keyNew', 'L'], ['keyMine', 'LM'], ['keyRead', 'RM'], ['keyReadNo', 'R ', true], ['keyWrite', 'SP ', true], ['keyEnd', '/EX'], ['keyLeave', 'B']].map(([k, c, more]) => ({ k, c, more }));
+function commands() {
+  const shut = known('shut'), open = !$('keyform').hidden;
+  $('keys').replaceChildren(...[['keysNode', NODE], ['keysBbs', BBS], ['keysOwn', keys]].map(([title, l]) => {
+    const d = document.createElement('details'), s = document.createElement('summary'), box = document.createElement('div');
+    d.open = !shut.includes(title);
+    d.ontoggle = () => keep.set('shut', JSON.stringify([...known('shut').filter(x => x !== title), ...(d.open ? [] : [title])]));
+    s.textContent = t(title);
+    for (const k of l) {
+      const both = document.createElement('span'), b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.go = k.c;
+      b.textContent = k.k ? t(k.k) : k.n ?? k.c;
+      if (k.k || k.n) { const c = document.createElement('code'); c.textContent = k.c.trim() + (k.more ? ' …' : ''); b.append(c); }
+      b.onclick = () => { if (k.more) { $('line').value = k.c; $('line').focus(); } else typed(k.c); };
+      both.append(b);
+      if (l === keys) {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.textContent = '×';
+        x.title = t('keyForget', k.n);
+        x.setAttribute('aria-label', x.title);
+        x.onclick = () => { keys = keys.filter(o => o !== k); keepKeys(); };
+        both.append(x);
+      }
+      box.append(both);
+    }
+    if (l === keys) {
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.id = 'keyadd';
+      add.textContent = t('keyAdd');
+      add.hidden = open || keys.length >= 20;
+      add.onclick = () => { $('keyform').hidden = false; commands(); $('keyname').focus(); };
+      const both = document.createElement('span');
+      both.hidden = add.hidden;
+      both.append(add);
+      box.append(both);
+    }
+    d.append(s, box);
+    return d;
+  }));
+  linkText();
+}
+function keepKeys() { keep.set('keys', JSON.stringify(keys)); commands(); }
+$('keyno').onclick = () => { $('keyform').hidden = true; commands(); };
+$('keyform').onsubmit = e => {
+  e.preventDefault();
+  const more = $('keymore').checked, n = $('keyname').value.trim(), c = $('keytext').value.trim() + (more ? ' ' : '');
+  if (!n || !c.trim()) return;
+  keys = [...keys.filter(k => k.n !== n), { n, c, more }].slice(0, 20);      // one button for a name
+  $('keyform').reset();
+  $('keyform').hidden = true;
+  keepKeys();
 };
 
 // ---- APRS
