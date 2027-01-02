@@ -109,6 +109,12 @@ export function parsePlace(t) {
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
+// The Maidenhead locator of six characters, some 5 km: enough for the weather, and no address in it
+export function locator({ lat, lon }) {
+  const a = Math.min(lon + 180, 359.9999), b = Math.min(lat + 90, 179.9999), c = (n, from) => String.fromCharCode(from + n);
+  return c(Math.floor(a / 20), 65) + c(Math.floor(b / 10), 65) + Math.floor(a % 20 / 2) + Math.floor(b % 10) + c(Math.floor(a % 2 * 12), 97) + c(Math.floor(b % 1 * 24), 97);
+}
+
 // An APRS position without time: hundredths of a minute, so within some 10 m. symbol: the table and the sign, like '/['
 export function position({ lat, lon }, symbol, comment = '') {
   const part = (v, digits, signs) => {

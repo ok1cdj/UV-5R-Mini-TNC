@@ -1,5 +1,5 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
-import { DATA, HARD, ack, diag, fate, frame, head, message, parse, parseCall, parseFreq, parseKeys, parsePlace, parsePresets, position, status, text, tune } from './packet.js';
+import { DATA, HARD, ack, diag, fate, frame, head, locator, message, parse, parseCall, parseFreq, parseKeys, parsePlace, parsePresets, position, status, text, tune } from './packet.js';
 import { Messages } from './messages.js';
 import { Stations, read, via } from './aprs.js';
 import { icon } from './symbols.js';
@@ -119,6 +119,7 @@ function speak() {
   if (BUILD.hash) Object.assign(mark, { href: 'https://github.com/ok1cdj/UV-5R-Mini-TNC/commit/' + BUILD.hash, target: '_blank', rel: 'noopener' });
   $('build').replaceChildren('build ', mark, BUILD.time ? ` · ${BUILD.time} UTC` : '');
   commands();
+  services();
   linkText();
   kinds();
   roll();
@@ -554,6 +555,40 @@ $('keyform').onsubmit = e => {
 };
 
 // ---- APRS
+// Robots that answer an APRS message, an idea of PocketPacket (github.com/BubsGarage/PocketPacket). Texts as in their own instructions:
+// github.com/joergschultzelutter/mpad, aprs.ro/doc/WxYo.php, aprslive.com/wxnow, github.com/hemna/aprsd-repeat-plugins.
+// @: the locator of the place on this page. The button only fills the message in, Transmit is the user's
+const SERVICES = [['svWeather', 'MPAD', 'grid @'], ['svForecast', 'WXYO', '@ 24'], ['svTown', 'MPAD', ''], ['svStations', 'WXNOW', 'n 3'], ['svAirport', 'MPAD', 'metar'], ['svIss', 'MPAD', 'vispass iss'], ['svRepeaters', 'REPEAT', 'n 3'], ['svWhere', 'MPAD', 'whereami']];
+function services() {
+  const d = document.createElement('details'), s = document.createElement('summary'), box = document.createElement('div'), hint = document.createElement('p');
+  d.open = !known('shut').includes('services');
+  d.ontoggle = () => keep.set('shut', JSON.stringify([...known('shut').filter(x => x !== 'services'), ...(d.open ? [] : ['services'])]));
+  s.textContent = t('services');
+  hint.className = 'hint';
+  hint.textContent = t('svHint');
+  for (const [k, who, what] of SERVICES) {
+    const both = document.createElement('span'), b = document.createElement('button'), c = document.createElement('code');
+    b.type = 'button';
+    b.dataset.ask = k;
+    c.textContent = who;
+    b.append(t(k), c);
+    b.onclick = () => {
+      const at = parsePlace($('place').value), v = what ? what.replace('@', at ? locator(at) : '') : t('svTownText'), i = what.indexOf('@');
+      $('msgto').value = who;
+      $('text').value = v;
+      chat();
+      say(i >= 0 && !at ? 'svNoPlace' : '', i >= 0 && !at);
+      $('text').focus();
+      if (!what) $('text').setSelectionRange(0, v.indexOf(';'));      // the town, to be typed over
+      else if (i >= 0 && !at) $('text').setSelectionRange(i, i);
+    };
+    both.append(b);
+    box.append(both);
+  }
+  d.append(s, box, hint);
+  $('services').replaceChildren(d);
+}
+
 const kind = () => document.querySelector('[name=kind]:checked').value;
 
 function build() {
@@ -578,7 +613,7 @@ function build() {
 
 function kinds() {
   const k = kind();
-  $('msgrow').hidden = $('talkbox').hidden = k !== 'message';
+  $('msgrow').hidden = $('services').hidden = $('talkbox').hidden = k !== 'message';
   $('posrow').hidden = k !== 'position';
   $('four').hidden = k === 'position' || k === 'message';     // the same place four times helps nobody, messages repeat by themselves
   $('textname').textContent = t(k === 'position' ? 'comment' : 'text');
@@ -822,6 +857,7 @@ $('savelog').onclick = () => {        // a line a packet, bytes that can't be se
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
+$('wipe').onclick = async () => { if (await sure('sureScreen')) $('screen').replaceChildren(); };
 $('clear').onclick = async () => {
   if (!past.length || !await sure('sureLog')) return;
   past = [];

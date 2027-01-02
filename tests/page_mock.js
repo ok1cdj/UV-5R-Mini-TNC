@@ -135,6 +135,7 @@ if (location.hash.includes('kept')) {
     if (location.hash.includes('map')) { hear('OK1MOB-9', 'APRS', ['WIDE1-1'], '!4958.10N/01404.20E>088/036/A=001234Mobil'); $('mapgo').click(); await z(1500); [...document.querySelectorAll('#map .mark')].at(-1).click(); await z(1500); }
     if (location.hash.includes('sure')) $('forget').click();
     if (location.hash.includes('talk')) { hear('OK1XYZ-9', 'APRS', [], ':OK1CDJ-7 :Ahoj, slyšíš mě?{5'); await z(300); pick('message'); $('msgto').value = 'OK1XYZ-9'; $('text').value = 'Ano, výborně'; $('send').click(); await z(5000); }
+    if (location.hash.includes('ask')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; $('locate').click(); await z(500); pick('message'); document.querySelector('[data-ask=svWeather]').click(); }
     if (location.hash.includes('pos')) { place = { latitude: 50.08354, longitude: 14.42211, accuracy: 12 }; pick('position'); $('text').value = 'Zkouška z UV-5R Mini'; $('locate').click(); await z(500); }
   } else {
     is('the radio connected', lit('bt') && $('start').hidden && !on, `diagnostics on ${on}`);
@@ -158,7 +159,15 @@ if (location.hash.includes('kept')) {
     hear('OK0BAF', 'APRS', [], ';RALLY    _092345z4950.10N/01410.20E/'); await z(200);
     is('an object taken back', mk().length === 1 && !$('stations').textContent.includes('RALLY'));
     document.querySelector('[data-call="OK1MOB-9"]').click();
-    is('a message filled in, not sent', $('main').dataset.view === 'aprs' && $('msgto').value === 'OK1MOB-9' && !$('msgrow').hidden && !marks().length, $('msgto').value); pick('status');
+    is('a message filled in, not sent', $('main').dataset.view === 'aprs' && $('msgto').value === 'OK1MOB-9' && !$('msgrow').hidden && !marks().length, $('msgto').value);
+    const ask = k => { document.querySelector(`[data-ask=${k}]`).click(); return $('msgto').value + '|' + $('text').value; }, picked = () => $('text').value.slice($('text').selectionStart, $('text').selectionEnd);
+    is('a service without a place: the locator is the user\'s', ask('svWeather') === 'MPAD|grid ' && $('note').classList.contains('bad') && $('text').selectionStart === 5, ask('svWeather'));
+    is('and before the hours', ask('svForecast') === 'WXYO| 24' && $('text').selectionStart === 0, ask('svForecast'));
+    $('place').value = '50.08354, 14.42211';
+    is('the place as a locator', ask('svWeather') === 'MPAD|grid JO70fc' && !$('note').classList.contains('bad') && ask('svForecast') === 'WXYO|JO70fc 24', ask('svWeather') + ask('svForecast')); $('place').value = '';
+    is('a town to type over', ask('svTown') === 'MPAD|Brno; cz' && picked() === 'Brno', picked());
+    is('the other services', ['svStations', 'svAirport', 'svIss', 'svRepeaters', 'svWhere'].map(ask).join() === 'WXNOW|n 3,MPAD|metar,MPAD|vispass iss,REPEAT|n 3,MPAD|whereami');
+    is('services fill in only', !marks().length && !$('services').hidden); pick('status'); is('services with messages only', $('services').hidden);
     $('text').value = '';
     const type = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('change')); }, kept = k => localStorage.getItem('packet.' + k);
     type('from', 'ok1cdj-7'); type('lpeer', 'ok0nag-1'); type('msgto', 'ok1xyz-9');
@@ -245,6 +254,8 @@ if (location.hash.includes('kept')) {
     is('the radio gone', !lit('bt') && !lit('con') && screen().trim().endsWith('spojení je pryč.'), screen());
     is('pieces of 20 bytes', longest === 20, String(longest));
     is('no errors', !errs.length, errs.join('; '));
+    $('wipe').click(); await z(50); $('sureno').click(); await z(50); is('no: the terminal stays', screen().length > 0);
+    $('wipe').click(); await z(50); $('sureyes').click(); await z(50); is('the terminal cleared, its button gone, the traffic stays', !screen() && getComputedStyle($('wipe')).display === 'none' && $('log').children.length > 0);
     $('tab-stations').click(); $('forget').click(); await z(50);
     is('asked before stations are deleted', $('sure').open && $('surewhat').textContent.includes('všechny stanice') && st().length > 0, $('surewhat').textContent);
     $('sureno').click(); await z(50); is('no: they stay', !$('sure').open && st().length > 0);

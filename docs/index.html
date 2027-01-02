@@ -75,6 +75,7 @@
     </form>
     <div class="crt">
       <pre id="screen" tabindex="0" role="log"></pre>
+      <button id="wipe" type="button" data-t="wipe"></button>
       <form id="tform"><span aria-hidden="true">&gt;</span><input id="line" autocomplete="off" spellcheck="false" disabled><button id="lsend" disabled data-t="sendLine"></button></form>
     </div>
     <div class="keys" id="keys"></div>
@@ -96,6 +97,7 @@
         <label><input type="radio" name="kind" value="raw"><span data-t="raw"></span></label>
       </fieldset>
       <label id="msgrow" hidden><span data-t="msgTo"></span><input id="msgto" list="mates" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OK1XYZ-9"></label>
+      <div class="wide keys" id="services" hidden></div>
       <div class="wide" id="talkbox" hidden>
         <p class="threads" id="threads"></p>
         <ol id="talk" role="log"></ol>

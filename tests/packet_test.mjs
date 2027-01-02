@@ -1,7 +1,7 @@
 // SOFT TNC by OK1CDJ, https://github.com/ok1cdj/UV-5R-Mini-TNC (licence and credits: LICENSE.md)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { Kiss, diag, fate, frame, head, kiss, message, parse, parseCall, parseFreq, parseKeys, parsePlace, parsePresets, position, status, text, tune } from '../docs/packet.js';
+import { Kiss, diag, fate, frame, head, kiss, locator, message, parse, parseCall, parseFreq, parseKeys, parsePlace, parsePresets, position, status, text, tune } from '../docs/packet.js';
 
 const all = Uint8Array.from({ length: 256 }, (_, i) => i);
 for (const size of [1, 7, 20, 600]) {            // any pieces
@@ -28,6 +28,7 @@ assert.throws(() => position({ lat: 0, lon: 0 }, '/[', 'x'.repeat(44)));
 for (const [s, lat, lon] of [['50.08354, 14.42211', 50.08354, 14.42211], ['50.5N, 14.25E', 50.5, 14.25], ['s33.9 w18.4', -33.9, -18.4], ['-1 -2', -1, -2], ['50.0835494°N, 14.4341414°E', 50.0835494, 14.4341414]])
   assert.deepEqual(parsePlace(s), { lat, lon });
 for (const bad of ['', '50', '91, 0', '0, 181', '50,08 14,42', 'x, y']) assert.equal(parsePlace(bad), null, bad);
+for (const [lat, lon, loc] of [[50.08354, 14.42211, 'JO70fc'], [49.1951, 16.6068, 'JN89he'], [-33.447487, -70.673676, 'FF46pn'], [90, 180, 'RR99xx'], [-90, -180, 'AA00aa']]) assert.equal(locator({ lat, lon }), loc);
 assert.throws(() => message('OK1XYZ', 'x'.repeat(68), 1));
 assert.equal(text(Uint8Array.from([0xE9, 1])), 'é<01>');
 assert.deepEqual(diag(new TextEncoder().encode('D 1 22 3')), [1, 22, 3]);
