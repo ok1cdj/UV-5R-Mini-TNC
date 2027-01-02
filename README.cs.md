@@ -101,7 +101,7 @@ Vlastní přidáte pod *Vlastní příkazy*, zůstanou jen v prohlížeči.
 Když začíná `DAC`, stiskněte A/B dvakrát, příjem se tím spustí znovu.
 
 **Spojení** (0.95). Rámce spojení, které čekají v rádiu, odejdou jedním vysíláním, takže program, který jich pošle víc najednou, potřebuje méně času. Čekat jich může šest.
-Přijaté rámce s jedním chybným nebo chybějícím bitem se opraví, jako dřív jen pakety APRS. Vyzkoušeno na jednom rádiu se zkušební BBS: až tři rámce v jednom vysílání.
+Přijaté rámce s jedním chybným nebo chybějícím bitem se opraví, jako dřív jen pakety APRS. Vyzkoušeno na dvou rádiích (SQ3A Edition a Open UV-5R Mini 1.0.29b) se zkušební BBS: až tři rámce v jednom vysílání.
 
 **PocketPacket.** [PocketPacket](https://github.com/BubsGarage/PocketPacket) pro Android tuhle službu Bluetooth zná. Před voláním stiskněte na rádiu 0: PocketPacket se nedozví, že rádio vysílat nesmí,
 a ohlásí jen `NO ANSWER`. Zjištěno z jeho zdrojového kódu, nevyzkoušené.

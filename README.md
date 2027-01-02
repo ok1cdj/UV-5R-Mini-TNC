@@ -103,7 +103,7 @@ sent at once. Add your own under *Your own commands*; they stay in the browser o
 with `DAC`, press A/B twice, which starts the receiver again.
 
 **Connections** (0.95). Frames of a connection that wait in the radio go out in one transmission, so a program that sends several at once needs less time. Six can wait.
-Received ones with one wrong or missing bit are repaired, as APRS packets were before. Tried on one radio with a test BBS: up to three frames in one transmission.
+Received ones with one wrong or missing bit are repaired, as APRS packets were before. Tried on two radios (SQ3A Edition and Open UV-5R Mini 1.0.29b) with a test BBS: up to three frames in one transmission.
 
 **PocketPacket.** [PocketPacket](https://github.com/BubsGarage/PocketPacket) for Android knows this Bluetooth service. Press 0 on the radio before you call: PocketPacket does not learn that the radio may not transmit
 and says only `NO ANSWER`. This is from its source code; not tried.
