@@ -72,6 +72,7 @@ Port 0: data, TXDELAY, P and SLOTTIME. SetHardware (6) has five of its own, on t
 `0xEA` and `0xEB` are those of [kiss-tnc-hw-cmd](https://github.com/islandmagic/kiss-tnc-hw-cmd); the descriptor `0x2901` of the characteristic written to says so (`Write KISS data:01`).
 Packets given before the command go out first, on the frequency before (10 s at most). The frequency is not kept, and it ends when the phone that set it goes, or with UP, DOWN or
 typed digits. Key 0 is for the frequency it was pressed on, so a phone that sets another one listens there and transmits after 0 again. The cable may transmit where it set the frequency itself.
+0 held for 2 s (0.96) keeps the leave in the app's settings (`txf`). It holds only while the source chosen on the radio has that frequency, so not after `0xEA` from elsewhere.
 
 The line is `D` and 29 numbers (26 in 0.94, 21 up to 0.93): ms, longest gap between two ticks (0.1 ms), longest tick (0.1 ms), overruns, restarts, samples missing, frames with a bad FCS, packets, repaired,
 blocks lost to battery readings, interval (ms), events skipped, frames without room, sources on channel 15, swing of the sound, samples filled in, samples filled in by the

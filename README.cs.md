@@ -84,6 +84,9 @@ S touto BBS a verzí 0.91 došlo 45 z 54 vyslaných dlouhých rámců (128 bajt�
 (APRS 144,800 MHz, VFO, nebo zadaný), jakmile je kanál volný. Výkon je ten, který je nastavený u VFO. Když paket neodejde, stránka napíše proč.
 Verze 0.93 a starší vysílají jen se zdrojem VFO: nalaďte VFO na 144,800 bez odskoku a tónu, v appce ho vyberte šipkou a pak zmáčkněte 0.
 
+**Zapamatování pro jeden kmitočet** (0.96): podržte 0 na 2 s. Rádio ukáže `TX KEPT 144.950` a na tomhle kmitočtu smí telefon vysílat i po dalším otevření appky. Jinde ne
+a program ho tam přeladit a vysílat nemůže. Další stisk 0 vysílání vypne a zapamatování zruší. Myslete na to, že se při otevřené appce může připojit kdokoli v dosahu. Vyzkoušeno na jednom rádiu (Open UV-5R Mini 1.0.29b).
+
 **Kmitočet z programu** (od 0.94). Program, který umí nastavit kmitočet přes KISS (příkaz `0xEA`), může rádio přeladit; na displeji je pak `SET`. Pro vysílání tam zmáčkněte znovu 0.
 Po odpojení, nebo šipkou, se vrátí kmitočet zvolený v rádiu. S programem někoho jiného to vyzkoušené není.
 Na stránce jsou předvolby APRS EU (144.800), APRS USA (144.390) a ISS (145.825). Vlastní přidáte tlačítkem *Uložit…*; zůstanou jen v prohlížeči.
@@ -125,7 +128,7 @@ nebo paket rádio zatím ne.
 | nahoru, dolů | poslouchá na kmitočtu APRS (144,800 MHz), VFO, nebo na zadaném |
 | šest číslic | kmitočet v kHz |
 | V/M | zapne a vypne Bluetooth, pamatuje si to |
-| 0 | povolí a zakáže vysílání z telefonu a ze stránky: na chvíli ukáže kmitočet, pak `BT+` |
+| 0 | povolí a zakáže vysílání z telefonu a ze stránky: na chvíli ukáže kmitočet, pak červeně `TX ON` (do verze 0.95 `BT+`); podržením na 2 s si to rádio pro tenhle kmitočet zapamatuje (0.96) |
 | MENU | filtry příjmu STD nebo FLAT; `+` s opravou jednotlivých bitů |
 | `*` | smaže výpis a počítadla |
 | A/B | zvuk z procesoru (`DAC`), nebo po dvojím stisku z [připájeného drátu](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md), pokud ho rádio má |

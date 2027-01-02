@@ -86,6 +86,9 @@ With that BBS and 0.91, 45 of 54 long frames (128 bytes of text) were received. 
 (APRS 144.800 MHz, the VFO's, or the typed one) as soon as the channel is free, with the power set for the VFO. If a packet does not go out, the page says why.
 0.93 and older transmit with the source VFO only: tune the VFO to 144.800 without a shift or a tone, pick it in the app with UP or DOWN, then press 0.
 
+**To keep that for one frequency** (0.96) hold 0 for 2 s: the radio shows `TX KEPT 144.950` and transmits there for a phone after the next openings too. Elsewhere it does not,
+and a program can't bring it there. Pressing 0 again turns transmitting off and forgets it. Keep in mind that anybody near can connect while the app is open. Tried on one radio (Open UV-5R Mini 1.0.29b).
+
 **The frequency from a program** (from 0.94). A program that can set the frequency over KISS (command `0xEA`) may retune the radio; the display then says `SET`. To transmit there press 0 again.
 After disconnecting, or with UP or DOWN, the frequency chosen on the radio is back. Not tried with somebody else's program yet.
 The page has presets for APRS EU (144.800), APRS USA (144.390) and ISS (145.825). Add your own with *Save…*; they stay in the browser only.
@@ -127,7 +130,7 @@ an APRS or packet program.
 | UP, DOWN | listens on the APRS frequency (144.800 MHz), the VFO's, or the typed one |
 | six digits | a frequency in kHz |
 | V/M | Bluetooth on or off, kept |
-| 0 | lets the phone or the page transmit, or not any more: `BT+` |
+| 0 | lets the phone or the page transmit, or not any more: `TX ON` in red (up to 0.95 `BT+`); held for 2 s, the radio remembers it for this frequency (0.96) |
 | MENU | receive filters, STD or FLAT; `+` with the repair of single bits |
 | `*` | empties the list and the counters |
 | A/B | the sound from the processor (`DAC`), or, pressed twice, from a [soldered wire](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/RX-WIRE.md) if the radio has one |

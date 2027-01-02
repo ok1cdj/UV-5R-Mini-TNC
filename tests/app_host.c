@@ -336,8 +336,10 @@ static const SerialFeature_t se_table = { sizeof(SerialFeature_t), SERIAL_FEATUR
 
 static uint32_t st_load(uint32_t key, void *buf, uint32_t len)
 {
-	if (!store_n || key != store_key || len != store_n)
+	if (!store_n || key != store_key)
 		return 0;
+	if (len > store_n)
+		len = store_n;                /* a shorter record: what there is (app/appdata.c) */
 	memcpy(buf, store, len);
 	return len;
 }
@@ -358,7 +360,8 @@ static const StorageFeature_t st_table = { .size = offsetof(StorageFeature_t, sa
 static uint32_t in_claimed;
 static InputEdge_t in_q[8];
 static uint8_t in_n;
-static uint32_t in_down(void) { return 0; }
+static uint32_t in_held;
+static uint32_t in_down(void) { return in_held; }
 static uint8_t in_edges(InputEdge_t *out, uint8_t max)
 {
 	uint8_t n = in_n < max ? in_n : max;
@@ -1790,6 +1793,100 @@ int main(int argc, char **argv)
 		APP_USER.key(KEY_VM);
 		noise_ms(300);
 		con_ms = 0;
+
+		/* 0.96: 0 held: the leave to transmit kept, for one frequency of the user's own */
+		{
+#define REOPEN() do { noise_ms(6000); APP_USER.leave(); APP_USER.enter(); APP_USER.tick(true); noise_ms(100); } while (0)
+			const uint8_t src0 = s_keep.src;
+			const uint32_t typed0 = s_keep.typed, f0 = gVfo.freq;
+			uint32_t old[3], n0, f;
+			APP_USER.key(KEY_0);
+			CHECK(!phone_may() && !s_hold, "Bluetooth off: nothing to allow");
+			APP_USER.key(KEY_VM);
+			noise_ms(100);
+			CHECK(s_bt && !phone_may() && !s_keep.txf, "Bluetooth on: not allowed");
+			/* an ordinary press, 1.5 s: not kept */
+			in_held = INPUT_BIT(KEY_0);
+			APP_USER.key(KEY_0);
+			noise_ms(1500);
+			in_held = 0;
+			noise_ms(3000);
+			CHECK(phone_may() && s_btx && !s_keep.txf, "1.5 s: until the app closes");
+			REOPEN();
+			CHECK(s_bt && !phone_may(), "opened again: not allowed");
+			/* held */
+			in_held = INPUT_BIT(KEY_0);
+			APP_USER.key(KEY_0);
+			noise_ms(2500);
+			CHECK(phone_may() && s_keep.txf == s_freq && !s_btx && !strncmp(s_note, "TX KEPT ", 8), "held: kept (%s)", s_note ? s_note : "");
+			in_held = 0;
+			noise_ms(8000);
+			for (unsigned i = 0; i < 300 && !strstr(s_m->shown[1], "TX ON"); i++)
+				noise_ms(50);
+			CHECK(strstr(s_m->shown[1], " TX ON ") && strlen(s_m->shown[1]) <= 21u && s_m->shown_c[0] == COLOR_TX && s_m->shown_c[1] == COLOR_TX, "shown: %s", s_m->shown[1]);
+			f = s_freq;
+			REOPEN();
+			CHECK(s_freq == f && phone_may() && !s_btx, "opened again: allowed");
+			/* elsewhere not, back again */
+			APP_USER.key(KEY_UP);
+			CHECK(s_freq != f && !phone_may(), "another source: not allowed");
+			for (unsigned i = 0; i < 3 && s_freq != f; i++)
+				APP_USER.key(KEY_UP);
+			CHECK(s_freq == f && phone_may(), "back: allowed");
+			/* a program moves the radio away: not there; and it can't bring it to the kept one either */
+			s_set = f + 2500u, s_set_phone = true, tune();
+			CHECK(!phone_may(), "a program's frequency: not allowed");
+			s_set = 0, tune();
+			APP_USER.key(KEY_UP);
+			s_set = f, s_set_phone = true, tune();
+			CHECK(s_freq == f && !phone_may(), "the kept one, but a program's choice: not allowed");
+			/* held there: for now only */
+			in_held = INPUT_BIT(KEY_0);
+			APP_USER.key(KEY_0);
+			noise_ms(20);
+			s_set = f + 2500u, s_btx_f = f + 2500u, tune();
+			s_set_phone = false;
+			noise_ms(2500);
+			CHECK(phone_may() && s_keep.txf == f && !strncmp(s_note, "NOT KEPT", 8), "held on a program's: not kept (%s)", s_note ? s_note : "");
+			in_held = 0;
+			noise_ms(20);
+			/* off is off, for the kept one too */
+			APP_USER.key(KEY_0);
+			CHECK(!phone_may() && !s_keep.txf, "0 again: off, and nothing kept");
+			s_set = 0, tune();
+			for (unsigned i = 0; i < 3 && s_freq != f; i++)
+				APP_USER.key(KEY_UP);
+			CHECK(!phone_may(), "nowhere");
+			REOPEN();
+			CHECK(!phone_may() && !s_keep.txf, "nor after the next opening");
+			/* let go while the loop was held: not taken for a long press */
+			in_held = INPUT_BIT(KEY_0);
+			APP_USER.key(KEY_0);
+			noise_ms(200);
+			clock_n += WIRE_RATE * 5u;
+			s_t = SYSTEM_Raw();
+			APP_USER.tick(false);
+			in_held = 0;
+			noise_ms(500);
+			CHECK(!s_keep.txf && phone_may(), "5 s in one step are not a hold");
+			APP_USER.key(KEY_0);
+			/* settings of 0.95 */
+			noise_ms(6000);
+			n0 = store_n;
+			CHECK(n0 == sizeof(Keep_t) && offsetof(Keep_t, txf) == 8u, "the layout: %u", (unsigned)n0);
+			APP_USER.leave();
+			memcpy(old, store, sizeof old);
+			store_n = 8;
+			APP_USER.enter();
+			CHECK(s_bt && !s_keep.txf && !memcmp(&s_keep, old, 8), "the settings of 0.95 taken over");
+			APP_USER.tick(true);
+			noise_ms(6000);
+			CHECK(s_keep.typed == typed0 && gVfo.freq == f0, "the typed one and the VFO as they were");
+			for (unsigned i = 0; i < 3 && s_keep.src != src0; i++)
+				APP_USER.key(KEY_UP);
+			APP_USER.key(KEY_VM);
+			noise_ms(6000);
+		}
 
 		/* 0.93: BLUETOOTH on in the menu: the system's link ended at the start, but not under somebody's hands */
 		APP_USER.leave();
